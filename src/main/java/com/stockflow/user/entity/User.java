@@ -38,6 +38,9 @@ public class User extends BaseEntity {
     @Column(name = "enabled", nullable = false)
     private boolean enabled = true;
 
+    @Column(name = "email_verified", nullable = false)
+    private boolean emailVerified = true;
+
     @Column(name = "seller_approved", nullable = false)
     private boolean sellerApproved = false;
 

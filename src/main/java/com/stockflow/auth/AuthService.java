@@ -2,6 +2,7 @@ package com.stockflow.auth;
 
 import com.stockflow.auth.dto.AuthResponse;
 import com.stockflow.auth.dto.LoginRequest;
+import com.stockflow.auth.dto.RegistrationResponse;
 import com.stockflow.auth.dto.RegisterRequest;
 import com.stockflow.auth.dto.RegistrationAccountType;
 import com.stockflow.auth.dto.UserResponse;
@@ -39,6 +40,8 @@ public class AuthService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenService jwtTokenService;
+    private final EmailVerificationService emailVerificationService;
+    private final boolean exposeVerificationToken;
     private final long refreshTokenDays;
 
     public AuthService(
@@ -47,17 +50,21 @@ public class AuthService {
             RefreshTokenRepository refreshTokenRepository,
             PasswordEncoder passwordEncoder,
             JwtTokenService jwtTokenService,
+            EmailVerificationService emailVerificationService,
+            @Value("${app.email-verification.expose-token:false}") boolean exposeVerificationToken,
             @Value("${app.security.jwt.refresh-token-days:30}") long refreshTokenDays) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenService = jwtTokenService;
+        this.emailVerificationService = emailVerificationService;
+        this.exposeVerificationToken = exposeVerificationToken;
         this.refreshTokenDays = refreshTokenDays;
     }
 
     @Transactional
-    public AuthResponse register(RegisterRequest request) {
+    public RegistrationResponse register(RegisterRequest request) {
         String email = normalizeEmail(request.email());
         if (userRepository.existsByEmail(email)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "An account with this email already exists.");
@@ -75,6 +82,7 @@ public class AuthService {
         user.setFirstName(request.firstName().trim());
         user.setLastName(request.lastName().trim());
         user.setEmail(email);
+        user.setEmailVerified(false);
         user.setPasswordHash(passwordEncoder.encode(request.password()));
         user.setPhone(request.phone() == null || request.phone().isBlank() ? null : request.phone().trim());
         user.setSellerApproved(roleName != RoleName.ROLE_SELLER);
@@ -85,7 +93,9 @@ public class AuthService {
             user.getRoles().add(customerRole);
         }
         userRepository.save(user);
-        return issueTokens(user);
+        String verificationToken = emailVerificationService.issueToken(user);
+        return new RegistrationResponse("Account created. Verify the email before logging in.", email,
+                exposeVerificationToken ? verificationToken : null);
     }
 
     @Transactional
@@ -94,7 +104,15 @@ public class AuthService {
         User user = userRepository.findByEmailWithRoles(email)
                 .filter(candidate -> candidate.isEnabled() && passwordEncoder.matches(request.password(), candidate.getPasswordHash()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password."));
+        if (!user.isEmailVerified()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Verify your email before logging in.");
+        }
         return issueTokens(user);
+    }
+
+    @Transactional
+    public void verifyEmail(String verificationToken) {
+        emailVerificationService.verify(verificationToken);
     }
 
     @Transactional
@@ -103,7 +121,8 @@ public class AuthService {
         RefreshToken current = refreshTokenRepository.findByTokenHash(hash)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid refresh token."));
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
-        if (current.isRevoked() || !current.getExpiresAt().isAfter(now) || !current.getUser().isEnabled()) {
+        if (current.isRevoked() || !current.getExpiresAt().isAfter(now)
+                || !current.getUser().isEnabled() || !current.getUser().isEmailVerified()) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid or expired refresh token.");
         }
 
@@ -149,7 +168,7 @@ public class AuthService {
     private UserResponse toUserResponse(User user) {
         List<String> roles = user.getRoles().stream().map(role -> role.getName().name()).sorted().toList();
         return new UserResponse(user.getId(), user.getFirstName(), user.getLastName(), user.getEmail(), user.getPhone(),
-                roles, user.isEnabled(), user.isSellerApproved());
+                roles, user.isEnabled(), user.isSellerApproved(), user.isEmailVerified());
     }
 
     private String createRefreshToken() {

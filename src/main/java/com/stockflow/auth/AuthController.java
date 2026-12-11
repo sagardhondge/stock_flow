@@ -2,8 +2,10 @@ package com.stockflow.auth;
 
 import com.stockflow.auth.dto.AuthResponse;
 import com.stockflow.auth.dto.LoginRequest;
+import com.stockflow.auth.dto.RegistrationResponse;
 import com.stockflow.auth.dto.RefreshTokenRequest;
 import com.stockflow.auth.dto.RegisterRequest;
+import com.stockflow.auth.dto.VerificationTokenRequest;
 import com.stockflow.auth.dto.UserResponse;
 import com.stockflow.security.AuthenticatedUser;
 import jakarta.validation.Valid;
@@ -27,8 +29,14 @@ public class AuthController {
 
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
-    public AuthResponse register(@Valid @RequestBody RegisterRequest request) {
+    public RegistrationResponse register(@Valid @RequestBody RegisterRequest request) {
         return authService.register(request);
+    }
+
+    @PostMapping("/verify-email")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void verifyEmail(@Valid @RequestBody VerificationTokenRequest request) {
+        authService.verifyEmail(request.verificationToken());
     }
 
     @PostMapping("/login")

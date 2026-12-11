@@ -10,5 +10,6 @@ public record UserResponse(
         String phone,
         List<String> roles,
         boolean enabled,
-        boolean sellerApproved) {
+        boolean sellerApproved,
+        boolean emailVerified) {
 }

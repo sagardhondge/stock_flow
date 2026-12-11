@@ -58,6 +58,6 @@ public class AdminService {
     private UserResponse toResponse(User user) {
         List<String> roles = user.getRoles().stream().map(role -> role.getName().name()).sorted().toList();
         return new UserResponse(user.getId(), user.getFirstName(), user.getLastName(), user.getEmail(), user.getPhone(),
-                roles, user.isEnabled(), user.isSellerApproved());
+                roles, user.isEnabled(), user.isSellerApproved(), user.isEmailVerified());
     }
 }

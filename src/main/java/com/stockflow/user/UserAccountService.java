@@ -1,14 +1,17 @@
 package com.stockflow.user;
 
 import com.stockflow.auth.dto.UserResponse;
+import com.stockflow.auth.EmailVerificationService;
 import com.stockflow.security.AuthenticatedUser;
 import com.stockflow.user.dto.PasswordChangeRequest;
 import com.stockflow.user.dto.ProfileUpdateRequest;
 import com.stockflow.user.dto.EmailUpdateRequest;
+import com.stockflow.user.dto.EmailUpdateResponse;
 import com.stockflow.user.entity.User;
 import com.stockflow.user.repository.RefreshTokenRepository;
 import com.stockflow.user.repository.UserRepository;
 import org.springframework.http.HttpStatus;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,12 +26,17 @@ public class UserAccountService {
     private final UserRepository userRepository;
     private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordEncoder passwordEncoder;
+    private final EmailVerificationService emailVerificationService;
+    private final boolean exposeVerificationToken;
 
     public UserAccountService(UserRepository userRepository, RefreshTokenRepository refreshTokenRepository,
-                              PasswordEncoder passwordEncoder) {
+                              PasswordEncoder passwordEncoder, EmailVerificationService emailVerificationService,
+                              @Value("${app.email-verification.expose-token:false}") boolean exposeVerificationToken) {
         this.userRepository = userRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.passwordEncoder = passwordEncoder;
+        this.emailVerificationService = emailVerificationService;
+        this.exposeVerificationToken = exposeVerificationToken;
     }
 
     @Transactional
@@ -41,7 +49,7 @@ public class UserAccountService {
     }
 
     @Transactional
-    public UserResponse updateEmail(AuthenticatedUser principal, EmailUpdateRequest request) {
+    public EmailUpdateResponse updateEmail(AuthenticatedUser principal, EmailUpdateRequest request) {
         User user = findUser(principal.id());
         if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Current password is incorrect.");
@@ -55,11 +63,13 @@ public class UserAccountService {
         }
 
         user.setEmail(newEmail);
-        User updatedUser = userRepository.save(user);
+        user.setEmailVerified(false);
+        userRepository.save(user);
+        String verificationToken = emailVerificationService.issueToken(user);
         List<com.stockflow.user.entity.RefreshToken> activeTokens = refreshTokenRepository.findByUserIdAndRevokedFalse(user.getId());
         activeTokens.forEach(token -> token.setRevoked(true));
         refreshTokenRepository.saveAll(activeTokens);
-        return toResponse(updatedUser);
+        return new EmailUpdateResponse(newEmail, false, exposeVerificationToken ? verificationToken : null);
     }
 
     @Transactional
@@ -89,6 +99,6 @@ public class UserAccountService {
     private UserResponse toResponse(User user) {
         List<String> roles = user.getRoles().stream().map(role -> role.getName().name()).sorted().toList();
         return new UserResponse(user.getId(), user.getFirstName(), user.getLastName(), user.getEmail(), user.getPhone(),
-                roles, user.isEnabled(), user.isSellerApproved());
+                roles, user.isEnabled(), user.isSellerApproved(), user.isEmailVerified());
     }
 }

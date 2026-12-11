@@ -2,6 +2,7 @@ package com.stockflow.orders.entity;
 
 import com.stockflow.common.entity.BaseEntity;
 import com.stockflow.user.entity.User;
+import com.stockflow.payments.entity.PaymentStatus;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -50,6 +51,13 @@ public class CustomerOrder extends BaseEntity {
 
     @Column(name = "total_amount", nullable = false, precision = 12, scale = 2)
     private BigDecimal totalAmount;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "payment_status", nullable = false, length = 20)
+    private PaymentStatus paymentStatus = PaymentStatus.UNPAID;
+
+    @Column(name = "payment_reference", length = 80)
+    private String paymentReference;
 
     @Column(name = "shipping_full_name", nullable = false, length = 100)
     private String shippingFullName;

@@ -10,6 +10,8 @@ import com.stockflow.orders.dto.ShippingAddressResponse;
 import com.stockflow.orders.entity.CustomerOrder;
 import com.stockflow.orders.entity.OrderItem;
 import com.stockflow.orders.entity.OrderStatus;
+import com.stockflow.payments.dto.DummyPaymentOutcome;
+import com.stockflow.payments.entity.PaymentStatus;
 import com.stockflow.orders.repository.CustomerOrderRepository;
 import com.stockflow.security.AuthenticatedUser;
 import com.stockflow.user.entity.Address;
@@ -103,7 +105,29 @@ public class OrderService {
         requireApprovedSeller(principal.id());
         CustomerOrder order = orderRepository.lockByIdAndSellerId(orderId, principal.id())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found."));
+        if (nextStatus == OrderStatus.CONFIRMED && order.getPaymentStatus() != PaymentStatus.PAID) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Order must be paid before seller confirmation.");
+        }
         transition(order, nextStatus);
+        return toResponse(orderRepository.save(order));
+    }
+
+    @Transactional
+    public OrderResponse processDummyPayment(AuthenticatedUser principal, Long orderId, DummyPaymentOutcome outcome) {
+        CustomerOrder order = orderRepository.lockByIdAndCustomerId(orderId, principal.id())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found."));
+        if (order.getStatus() != OrderStatus.PENDING || order.getPaymentStatus() != PaymentStatus.UNPAID) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This order cannot be paid in its current state.");
+        }
+
+        order.setPaymentReference("DUMMY-" + UUID.randomUUID());
+        if (outcome == DummyPaymentOutcome.SUCCESS) {
+            order.setPaymentStatus(PaymentStatus.PAID);
+        } else {
+            order.setPaymentStatus(PaymentStatus.FAILED);
+            releaseReservedStock(order);
+            order.setStatus(OrderStatus.CANCELLED);
+        }
         return toResponse(orderRepository.save(order));
     }
 
@@ -115,6 +139,10 @@ public class OrderService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Only pending or confirmed orders can be cancelled.");
         }
         releaseReservedStock(order);
+        if (order.getPaymentStatus() == PaymentStatus.PAID) {
+            order.setPaymentStatus(PaymentStatus.REFUNDED);
+            order.setPaymentReference("DUMMY-REFUND-" + UUID.randomUUID());
+        }
         order.setStatus(OrderStatus.CANCELLED);
         return toResponse(orderRepository.save(order));
     }
@@ -126,6 +154,7 @@ public class OrderService {
         order.setCustomer(customer);
         order.setSeller(cartItems.getFirst().getProduct().getSeller());
         order.setStatus(OrderStatus.PENDING);
+        order.setPaymentStatus(PaymentStatus.UNPAID);
         order.setShippingFullName(address.getFullName());
         order.setShippingPhone(address.getPhone());
         order.setShippingLine1(address.getLine1());
@@ -218,6 +247,7 @@ public class OrderService {
                 order.getShippingLine1(), order.getShippingLine2(), order.getShippingCity(), order.getShippingState(),
                 order.getShippingPostalCode(), order.getShippingCountry());
         return new OrderResponse(order.getId(), order.getOrderNumber(), order.getCustomer().getId(), order.getSeller().getId(),
-                order.getStatus(), order.getTotalAmount(), shipping, items, order.getCreatedAt());
+                order.getStatus(), order.getPaymentStatus(), order.getPaymentReference(), order.getTotalAmount(),
+                shipping, items, order.getCreatedAt());
     }
 }

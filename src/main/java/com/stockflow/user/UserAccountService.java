@@ -4,6 +4,7 @@ import com.stockflow.auth.dto.UserResponse;
 import com.stockflow.security.AuthenticatedUser;
 import com.stockflow.user.dto.PasswordChangeRequest;
 import com.stockflow.user.dto.ProfileUpdateRequest;
+import com.stockflow.user.dto.EmailUpdateRequest;
 import com.stockflow.user.entity.User;
 import com.stockflow.user.repository.RefreshTokenRepository;
 import com.stockflow.user.repository.UserRepository;
@@ -15,6 +16,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Locale;
 
 @Service
 public class UserAccountService {
@@ -36,6 +38,28 @@ public class UserAccountService {
         user.setLastName(request.lastName().trim());
         user.setPhone(request.phone() == null || request.phone().isBlank() ? null : request.phone().trim());
         return toResponse(userRepository.save(user));
+    }
+
+    @Transactional
+    public UserResponse updateEmail(AuthenticatedUser principal, EmailUpdateRequest request) {
+        User user = findUser(principal.id());
+        if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Current password is incorrect.");
+        }
+        String newEmail = request.newEmail().trim().toLowerCase(Locale.ROOT);
+        if (newEmail.equals(user.getEmail())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "New email matches the current email.");
+        }
+        if (userRepository.existsByEmail(newEmail)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "An account with this email already exists.");
+        }
+
+        user.setEmail(newEmail);
+        User updatedUser = userRepository.save(user);
+        List<com.stockflow.user.entity.RefreshToken> activeTokens = refreshTokenRepository.findByUserIdAndRevokedFalse(user.getId());
+        activeTokens.forEach(token -> token.setRevoked(true));
+        refreshTokenRepository.saveAll(activeTokens);
+        return toResponse(updatedUser);
     }
 
     @Transactional

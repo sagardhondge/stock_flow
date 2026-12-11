@@ -56,7 +56,7 @@ public class OrderService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found."));
         Address address = addressRepository.findByIdAndUserId(addressId, principal.id())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Shipping address not found."));
-        List<CartItem> cartItems = cartItemRepository.findByUserIdOrderByCreatedAtAsc(principal.id());
+        List<CartItem> cartItems = cartItemRepository.lockByUserIdOrderByCreatedAtAsc(principal.id());
         if (cartItems.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cart is empty.");
         }
@@ -101,7 +101,7 @@ public class OrderService {
     @Transactional
     public OrderResponse updateSellerStatus(AuthenticatedUser principal, Long orderId, OrderStatus nextStatus) {
         requireApprovedSeller(principal.id());
-        CustomerOrder order = orderRepository.findByIdAndSellerId(orderId, principal.id())
+        CustomerOrder order = orderRepository.lockByIdAndSellerId(orderId, principal.id())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found."));
         transition(order, nextStatus);
         return toResponse(orderRepository.save(order));
@@ -109,7 +109,7 @@ public class OrderService {
 
     @Transactional
     public OrderResponse cancelCustomerOrder(AuthenticatedUser principal, Long orderId) {
-        CustomerOrder order = orderRepository.findByIdAndCustomerId(orderId, principal.id())
+        CustomerOrder order = orderRepository.lockByIdAndCustomerId(orderId, principal.id())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found."));
         if (order.getStatus() != OrderStatus.PENDING && order.getStatus() != OrderStatus.CONFIRMED) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Only pending or confirmed orders can be cancelled.");

@@ -8,6 +8,7 @@ public class StockflowBackendApplication {
 
 	public static void main(String[] args) {
 		SpringApplication.run(StockflowBackendApplication.class, args);
+		
 	}
 
 }

@@ -4,6 +4,7 @@ import com.stockflow.auth.dto.UserResponse;
 import com.stockflow.security.AuthenticatedUser;
 import com.stockflow.user.dto.PasswordChangeRequest;
 import com.stockflow.user.dto.ProfileUpdateRequest;
+import com.stockflow.user.dto.EmailUpdateRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -27,6 +28,12 @@ public class UserAccountController {
     public UserResponse updateProfile(@AuthenticationPrincipal AuthenticatedUser principal,
                                       @Valid @RequestBody ProfileUpdateRequest request) {
         return userAccountService.updateProfile(principal, request);
+    }
+
+    @PatchMapping("/email")
+    public UserResponse updateEmail(@AuthenticationPrincipal AuthenticatedUser principal,
+                                    @Valid @RequestBody EmailUpdateRequest request) {
+        return userAccountService.updateEmail(principal, request);
     }
 
     @PatchMapping("/password")

@@ -3,7 +3,7 @@ ALTER TABLE refresh_tokens
     ADD COLUMN token_hash CHAR(64) NULL;
 
 UPDATE refresh_tokens
-SET token_hash = SHA2(token, 256)
+SET token_hash = SHA2(token, 256), token = NULL
 WHERE token IS NOT NULL;
 
 ALTER TABLE refresh_tokens

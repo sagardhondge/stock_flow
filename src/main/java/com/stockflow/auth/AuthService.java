@@ -79,6 +79,11 @@ public class AuthService {
         user.setPhone(request.phone() == null || request.phone().isBlank() ? null : request.phone().trim());
         user.setSellerApproved(roleName != RoleName.ROLE_SELLER);
         user.getRoles().add(role);
+        if (roleName == RoleName.ROLE_SELLER) {
+            var customerRole = roleRepository.findByName(RoleName.ROLE_CUSTOMER)
+                    .orElseThrow(() -> new IllegalStateException("Required account role is missing: ROLE_CUSTOMER"));
+            user.getRoles().add(customerRole);
+        }
         userRepository.save(user);
         return issueTokens(user);
     }

@@ -11,10 +11,12 @@ import org.springframework.data.repository.query.Param;
 import java.util.Optional;
 
 public interface ProductRepository extends JpaRepository<Product, Long> {
+    boolean existsBySku(String sku);
+
     @EntityGraph(attributePaths = {"category", "seller", "inventory"})
     @Query("""
             SELECT p FROM Product p
-            WHERE p.active = true AND p.seller.enabled = true AND p.seller.sellerApproved = true
+            WHERE p.active = true AND p.category.active = true AND p.seller.enabled = true AND p.seller.sellerApproved = true
               AND (:categoryId IS NULL OR p.category.id = :categoryId)
               AND (:search IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :search, '%'))
                    OR LOWER(p.description) LIKE LOWER(CONCAT('%', :search, '%')))

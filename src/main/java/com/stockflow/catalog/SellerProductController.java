@@ -1,0 +1,68 @@
+package com.stockflow.catalog;
+
+import com.stockflow.catalog.dto.InventoryUpdateRequest;
+import com.stockflow.catalog.dto.ProductRequest;
+import com.stockflow.catalog.dto.ProductResponse;
+import com.stockflow.catalog.dto.ProductStatusRequest;
+import com.stockflow.security.AuthenticatedUser;
+import jakarta.validation.Valid;
+import org.springframework.data.domain.Page;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/seller/products")
+@PreAuthorize("hasRole('SELLER')")
+public class SellerProductController {
+    private final ProductService productService;
+
+    public SellerProductController(ProductService productService) {
+        this.productService = productService;
+    }
+
+    @GetMapping
+    public Page<ProductResponse> list(@AuthenticationPrincipal AuthenticatedUser principal,
+                                      @RequestParam(defaultValue = "0") int page,
+                                      @RequestParam(defaultValue = "20") int size) {
+        return productService.sellerProducts(principal, page, size);
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public ProductResponse create(@AuthenticationPrincipal AuthenticatedUser principal,
+                                  @Valid @RequestBody ProductRequest request) {
+        return productService.create(principal, request);
+    }
+
+    @PutMapping("/{productId}")
+    public ProductResponse update(@AuthenticationPrincipal AuthenticatedUser principal,
+                                  @PathVariable Long productId,
+                                  @Valid @RequestBody ProductRequest request) {
+        return productService.update(principal, productId, request);
+    }
+
+    @PatchMapping("/{productId}/inventory")
+    public ProductResponse updateInventory(@AuthenticationPrincipal AuthenticatedUser principal,
+                                           @PathVariable Long productId,
+                                           @Valid @RequestBody InventoryUpdateRequest request) {
+        return productService.updateInventory(principal, productId, request.quantityOnHand());
+    }
+
+    @PatchMapping("/{productId}/status")
+    public ProductResponse setActive(@AuthenticationPrincipal AuthenticatedUser principal,
+                                     @PathVariable Long productId,
+                                     @RequestBody ProductStatusRequest request) {
+        return productService.setActive(principal, productId, request.active());
+    }
+}

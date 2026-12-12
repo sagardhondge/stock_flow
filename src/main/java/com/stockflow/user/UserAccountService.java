@@ -2,12 +2,17 @@ package com.stockflow.user;
 
 import com.stockflow.auth.dto.UserResponse;
 import com.stockflow.auth.EmailVerificationService;
+import com.stockflow.auth.repository.EmailVerificationTokenRepository;
+import com.stockflow.cart.repository.CartItemRepository;
+import com.stockflow.catalog.repository.ProductRepository;
 import com.stockflow.security.AuthenticatedUser;
 import com.stockflow.user.dto.PasswordChangeRequest;
 import com.stockflow.user.dto.ProfileUpdateRequest;
 import com.stockflow.user.dto.EmailUpdateRequest;
 import com.stockflow.user.dto.EmailUpdateResponse;
+import com.stockflow.user.dto.DeleteAccountRequest;
 import com.stockflow.user.entity.User;
+import com.stockflow.user.repository.AddressRepository;
 import com.stockflow.user.repository.RefreshTokenRepository;
 import com.stockflow.user.repository.UserRepository;
 import org.springframework.http.HttpStatus;
@@ -28,15 +33,25 @@ public class UserAccountService {
     private final PasswordEncoder passwordEncoder;
     private final EmailVerificationService emailVerificationService;
     private final boolean exposeVerificationToken;
+    private final AddressRepository addressRepository;
+    private final CartItemRepository cartItemRepository;
+    private final EmailVerificationTokenRepository verificationTokenRepository;
+    private final ProductRepository productRepository;
 
     public UserAccountService(UserRepository userRepository, RefreshTokenRepository refreshTokenRepository,
                               PasswordEncoder passwordEncoder, EmailVerificationService emailVerificationService,
-                              @Value("${app.email-verification.expose-token:false}") boolean exposeVerificationToken) {
+                              @Value("${app.email-verification.expose-token:false}") boolean exposeVerificationToken,
+                              AddressRepository addressRepository, CartItemRepository cartItemRepository,
+                              EmailVerificationTokenRepository verificationTokenRepository, ProductRepository productRepository) {
         this.userRepository = userRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.passwordEncoder = passwordEncoder;
         this.emailVerificationService = emailVerificationService;
         this.exposeVerificationToken = exposeVerificationToken;
+        this.addressRepository = addressRepository;
+        this.cartItemRepository = cartItemRepository;
+        this.verificationTokenRepository = verificationTokenRepository;
+        this.productRepository = productRepository;
     }
 
     @Transactional
@@ -89,6 +104,34 @@ public class UserAccountService {
         List<com.stockflow.user.entity.RefreshToken> activeTokens = refreshTokenRepository.findByUserIdAndRevokedFalse(user.getId());
         activeTokens.forEach(token -> token.setRevoked(true));
         refreshTokenRepository.saveAll(activeTokens);
+    }
+
+    @Transactional
+    public void deleteAccount(AuthenticatedUser principal, DeleteAccountRequest request) {
+        User user = findUser(principal.id());
+        if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Current password is incorrect.");
+        }
+        if (!"DELETE".equals(request.confirmation())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Type DELETE to confirm account deletion.");
+        }
+
+        addressRepository.deleteByUserId(user.getId());
+        cartItemRepository.deleteAllByUserId(user.getId());
+        refreshTokenRepository.deleteByUserId(user.getId());
+        verificationTokenRepository.deleteByUserId(user.getId());
+        productRepository.deactivateBySellerId(user.getId());
+
+        user.setEnabled(false);
+        user.setSellerApproved(false);
+        user.setEmailVerified(false);
+        user.setEmail("deleted-" + user.getId() + "@account.invalid");
+        user.setFirstName("Deleted");
+        user.setLastName("Account");
+        user.setPhone(null);
+        user.setPasswordHash(passwordEncoder.encode(java.util.UUID.randomUUID().toString()));
+        user.getRoles().clear();
+        userRepository.save(user);
     }
 
     private User findUser(Long id) {

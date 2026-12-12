@@ -12,6 +12,8 @@ import java.util.Optional;
 public interface EmailVerificationTokenRepository extends JpaRepository<EmailVerificationToken, Long> {
     void deleteByUserIdAndConsumedFalse(Long userId);
 
+    void deleteByUserId(Long userId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT t FROM EmailVerificationToken t WHERE t.tokenHash = :tokenHash")
     Optional<EmailVerificationToken> lockByTokenHash(@Param("tokenHash") String tokenHash);

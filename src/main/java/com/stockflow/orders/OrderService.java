@@ -4,6 +4,8 @@ import com.stockflow.cart.entity.CartItem;
 import com.stockflow.cart.repository.CartItemRepository;
 import com.stockflow.catalog.entity.Inventory;
 import com.stockflow.catalog.repository.InventoryRepository;
+import com.stockflow.catalog.repository.ProductRepository;
+import com.stockflow.catalog.entity.Product;
 import com.stockflow.orders.dto.OrderItemResponse;
 import com.stockflow.orders.dto.OrderResponse;
 import com.stockflow.orders.dto.ShippingAddressResponse;
@@ -12,6 +14,7 @@ import com.stockflow.orders.entity.OrderItem;
 import com.stockflow.orders.entity.OrderStatus;
 import com.stockflow.payments.dto.DummyPaymentOutcome;
 import com.stockflow.payments.entity.PaymentStatus;
+import com.stockflow.payments.entity.PaymentMethod;
 import com.stockflow.orders.repository.CustomerOrderRepository;
 import com.stockflow.security.AuthenticatedUser;
 import com.stockflow.user.entity.Address;
@@ -41,15 +44,17 @@ public class OrderService {
     private final InventoryRepository inventoryRepository;
     private final AddressRepository addressRepository;
     private final UserRepository userRepository;
+    private final ProductRepository productRepository;
 
     public OrderService(CartItemRepository cartItemRepository, CustomerOrderRepository orderRepository,
                         InventoryRepository inventoryRepository, AddressRepository addressRepository,
-                        UserRepository userRepository) {
+                        UserRepository userRepository, ProductRepository productRepository) {
         this.cartItemRepository = cartItemRepository;
         this.orderRepository = orderRepository;
         this.inventoryRepository = inventoryRepository;
         this.addressRepository = addressRepository;
         this.userRepository = userRepository;
+        this.productRepository = productRepository;
     }
 
     @Transactional
@@ -90,6 +95,29 @@ public class OrderService {
         return createdOrders.stream().map(this::toResponse).toList();
     }
 
+    @Transactional
+    public OrderResponse buyNow(AuthenticatedUser principal, Long productId, int quantity, Long addressId) {
+        User customer = userRepository.findById(principal.id()).filter(User::isEnabled)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found."));
+        Address address = addressRepository.findByIdAndUserId(addressId, principal.id())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Shipping address not found."));
+        Product product = productRepository.findByIdAndActiveTrueAndSellerEnabledTrueAndSellerSellerApprovedTrue(productId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Product is unavailable."));
+        if (!product.getCategory().isActive()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Product is unavailable.");
+        }
+        Inventory inventory = inventoryRepository.lockByProductId(productId)
+                .orElseThrow(() -> new IllegalStateException("Product inventory is missing."));
+        if (inventory.getQuantityOnHand() - inventory.getQuantityReserved() < quantity) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Not enough stock is available for this quantity.");
+        }
+        CartItem item = new CartItem();
+        item.setProduct(product);
+        item.setQuantity(quantity);
+        CustomerOrder order = createOrder(customer, address, List.of(item), Map.of(productId, inventory));
+        return toResponse(orderRepository.save(order));
+    }
+
     @Transactional(readOnly = true)
     public Page<OrderResponse> customerOrders(AuthenticatedUser principal, int page, int size) {
         return orderRepository.findByCustomerIdOrderByCreatedAtDesc(principal.id(), pageRequest(page, size)).map(this::toResponse);
@@ -113,7 +141,8 @@ public class OrderService {
     }
 
     @Transactional
-    public OrderResponse processDummyPayment(AuthenticatedUser principal, Long orderId, DummyPaymentOutcome outcome) {
+    public OrderResponse processDummyPayment(AuthenticatedUser principal, Long orderId,
+                                             DummyPaymentOutcome outcome, PaymentMethod method) {
         CustomerOrder order = orderRepository.lockByIdAndCustomerId(orderId, principal.id())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found."));
         if (order.getStatus() != OrderStatus.PENDING || order.getPaymentStatus() != PaymentStatus.UNPAID) {
@@ -121,6 +150,7 @@ public class OrderService {
         }
 
         order.setPaymentReference("DUMMY-" + UUID.randomUUID());
+        order.setPaymentMethod(method);
         if (outcome == DummyPaymentOutcome.SUCCESS) {
             order.setPaymentStatus(PaymentStatus.PAID);
         } else {
@@ -194,7 +224,11 @@ public class OrderService {
             order.setStatus(nextStatus);
             return;
         }
-        if (order.getStatus() == OrderStatus.CONFIRMED && nextStatus == OrderStatus.SHIPPED) {
+        if (order.getStatus() == OrderStatus.CONFIRMED && nextStatus == OrderStatus.PROCESSING) {
+            order.setStatus(nextStatus);
+            return;
+        }
+        if (order.getStatus() == OrderStatus.PROCESSING && nextStatus == OrderStatus.SHIPPED) {
             consumeReservedStock(order);
             order.setStatus(nextStatus);
             return;
@@ -247,7 +281,7 @@ public class OrderService {
                 order.getShippingLine1(), order.getShippingLine2(), order.getShippingCity(), order.getShippingState(),
                 order.getShippingPostalCode(), order.getShippingCountry());
         return new OrderResponse(order.getId(), order.getOrderNumber(), order.getCustomer().getId(), order.getSeller().getId(),
-                order.getStatus(), order.getPaymentStatus(), order.getPaymentReference(), order.getTotalAmount(),
+                order.getStatus(), order.getPaymentStatus(), order.getPaymentMethod(), order.getPaymentReference(), order.getTotalAmount(),
                 shipping, items, order.getCreatedAt());
     }
 }

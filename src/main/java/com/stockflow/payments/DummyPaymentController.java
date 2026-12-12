@@ -27,6 +27,6 @@ public class DummyPaymentController {
     public OrderResponse pay(@AuthenticationPrincipal AuthenticatedUser principal,
                              @PathVariable Long orderId,
                              @Valid @RequestBody DummyPaymentRequest request) {
-        return orderService.processDummyPayment(principal, orderId, request.outcome());
+        return orderService.processDummyPayment(principal, orderId, request.outcome(), request.method());
     }
 }

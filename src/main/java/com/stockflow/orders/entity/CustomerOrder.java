@@ -3,6 +3,7 @@ package com.stockflow.orders.entity;
 import com.stockflow.common.entity.BaseEntity;
 import com.stockflow.user.entity.User;
 import com.stockflow.payments.entity.PaymentStatus;
+import com.stockflow.payments.entity.PaymentMethod;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -55,6 +56,10 @@ public class CustomerOrder extends BaseEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "payment_status", nullable = false, length = 20)
     private PaymentStatus paymentStatus = PaymentStatus.UNPAID;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "payment_method", length = 12)
+    private PaymentMethod paymentMethod;
 
     @Column(name = "payment_reference", length = 80)
     private String paymentReference;

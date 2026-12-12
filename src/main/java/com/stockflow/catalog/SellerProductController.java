@@ -4,6 +4,7 @@ import com.stockflow.catalog.dto.InventoryUpdateRequest;
 import com.stockflow.catalog.dto.ProductRequest;
 import com.stockflow.catalog.dto.ProductResponse;
 import com.stockflow.catalog.dto.ProductStatusRequest;
+import com.stockflow.catalog.dto.ProductImageResponse;
 import com.stockflow.security.AuthenticatedUser;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
@@ -20,15 +21,21 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/seller/products")
 @PreAuthorize("hasRole('SELLER')")
 public class SellerProductController {
     private final ProductService productService;
+    private final ProductImageService productImageService;
 
-    public SellerProductController(ProductService productService) {
+    public SellerProductController(ProductService productService, ProductImageService productImageService) {
         this.productService = productService;
+        this.productImageService = productImageService;
     }
 
     @GetMapping
@@ -64,5 +71,19 @@ public class SellerProductController {
                                      @PathVariable Long productId,
                                      @RequestBody ProductStatusRequest request) {
         return productService.setActive(principal, productId, request.active());
+    }
+
+    @PostMapping(value = "/{productId}/image", consumes = "multipart/form-data")
+    public ProductImageResponse uploadImage(@AuthenticationPrincipal AuthenticatedUser principal,
+                                             @PathVariable Long productId,
+                                             @RequestPart("image") MultipartFile image) {
+        return productImageService.upload(principal, productId, List.of(image));
+    }
+
+    @PostMapping(value = "/{productId}/images", consumes = "multipart/form-data")
+    public ProductImageResponse uploadImages(@AuthenticationPrincipal AuthenticatedUser principal,
+                                              @PathVariable Long productId,
+                                              @RequestPart("images") List<MultipartFile> images) {
+        return productImageService.upload(principal, productId, images);
     }
 }

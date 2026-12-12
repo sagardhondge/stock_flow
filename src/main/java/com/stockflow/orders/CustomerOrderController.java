@@ -1,6 +1,7 @@
 package com.stockflow.orders;
 
 import com.stockflow.orders.dto.CheckoutRequest;
+import com.stockflow.orders.dto.BuyNowRequest;
 import com.stockflow.orders.dto.OrderResponse;
 import com.stockflow.security.AuthenticatedUser;
 import jakarta.validation.Valid;
@@ -35,6 +36,13 @@ public class CustomerOrderController {
     public List<OrderResponse> checkout(@AuthenticationPrincipal AuthenticatedUser principal,
                                         @Valid @RequestBody CheckoutRequest request) {
         return orderService.checkout(principal, request.addressId());
+    }
+
+    @PostMapping("/buy-now")
+    @ResponseStatus(HttpStatus.CREATED)
+    public OrderResponse buyNow(@AuthenticationPrincipal AuthenticatedUser principal,
+                                @Valid @RequestBody BuyNowRequest request) {
+        return orderService.buyNow(principal, request.productId(), request.quantity(), request.addressId());
     }
 
     @GetMapping

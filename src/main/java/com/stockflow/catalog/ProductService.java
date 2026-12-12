@@ -4,6 +4,7 @@ import com.stockflow.catalog.dto.ProductRequest;
 import com.stockflow.catalog.dto.ProductResponse;
 import com.stockflow.catalog.entity.Inventory;
 import com.stockflow.catalog.entity.Product;
+import com.stockflow.catalog.entity.ProductImage;
 import com.stockflow.catalog.repository.CategoryRepository;
 import com.stockflow.catalog.repository.InventoryRepository;
 import com.stockflow.catalog.repository.ProductRepository;
@@ -18,7 +19,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.Locale;
 
 @Service
 public class ProductService {
@@ -114,7 +114,7 @@ public class ProductService {
     private void apply(Product product, ProductRequest request, boolean creating) {
         var category = categoryRepository.findByIdAndActiveTrue(request.categoryId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Active category not found."));
-        String sku = request.sku().trim().toUpperCase(Locale.ROOT);
+        String sku = request.sku().trim();
         if (creating || !sku.equals(product.getSku())) {
             if (productRepository.existsBySku(sku)) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "A product with this SKU already exists.");
@@ -154,7 +154,13 @@ public class ProductService {
         }
         int available = inventory == null ? 0 : inventory.getQuantityOnHand() - inventory.getQuantityReserved();
         String sellerName = product.getSeller().getFirstName() + " " + product.getSeller().getLastName();
-        return new ProductResponse(product.getId(), product.getSku(), product.getName(), product.getDescription(),
+        var imageUrls = product.getImages().stream()
+                .sorted(java.util.Comparator.comparingInt(ProductImage::getDisplayOrder))
+                .map(ProductImage::getImageUrl).toList();
+        if (imageUrls.isEmpty() && product.getImageUrl() != null) {
+            imageUrls = java.util.List.of(product.getImageUrl());
+        }
+        return new ProductResponse(product.getId(), product.getSku(), product.getName(), product.getDescription(), product.getImageUrl(), imageUrls,
                 product.getPrice(), product.isActive(), product.getCategory().getId(), product.getCategory().getName(),
                 product.getSeller().getId(), sellerName, available);
     }

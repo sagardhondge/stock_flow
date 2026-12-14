@@ -4,7 +4,6 @@ import com.stockflow.cart.entity.CartItem;
 import com.stockflow.cart.repository.CartItemRepository;
 import com.stockflow.catalog.entity.Inventory;
 import com.stockflow.catalog.repository.InventoryRepository;
-import com.stockflow.catalog.repository.ProductRepository;
 import com.stockflow.catalog.entity.Product;
 import com.stockflow.orders.dto.OrderItemResponse;
 import com.stockflow.orders.dto.OrderResponse;
@@ -39,22 +38,22 @@ import java.util.UUID;
 
 @Service
 public class OrderService {
+    private final com.stockflow.ops.MarketplaceEvents events;
     private final CartItemRepository cartItemRepository;
     private final CustomerOrderRepository orderRepository;
     private final InventoryRepository inventoryRepository;
     private final AddressRepository addressRepository;
     private final UserRepository userRepository;
-    private final ProductRepository productRepository;
 
     public OrderService(CartItemRepository cartItemRepository, CustomerOrderRepository orderRepository,
                         InventoryRepository inventoryRepository, AddressRepository addressRepository,
-                        UserRepository userRepository, ProductRepository productRepository) {
+                        UserRepository userRepository, com.stockflow.ops.MarketplaceEvents events) {
+        this.events = events;
         this.cartItemRepository = cartItemRepository;
         this.orderRepository = orderRepository;
         this.inventoryRepository = inventoryRepository;
         this.addressRepository = addressRepository;
         this.userRepository = userRepository;
-        this.productRepository = productRepository;
     }
 
     @Transactional
@@ -73,12 +72,12 @@ public class OrderService {
                 .sorted(Comparator.comparing(item -> item.getProduct().getId())).toList();
         for (CartItem cartItem : sortedItems) {
             var product = cartItem.getProduct();
+            Inventory inventory = inventoryRepository.lockByProductId(product.getId())
+                    .orElseThrow(() -> new IllegalStateException("Product inventory is missing."));
             if (!product.isActive() || !product.getCategory().isActive()
                     || !product.getSeller().isEnabled() || !product.getSeller().isSellerApproved()) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "A cart product is no longer available.");
             }
-            Inventory inventory = inventoryRepository.lockByProductId(product.getId())
-                    .orElseThrow(() -> new IllegalStateException("Product inventory is missing."));
             if (inventory.getQuantityOnHand() - inventory.getQuantityReserved() < cartItem.getQuantity()) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Stock changed for product " + product.getSku() + ".");
             }
@@ -101,13 +100,13 @@ public class OrderService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found."));
         Address address = addressRepository.findByIdAndUserId(addressId, principal.id())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Shipping address not found."));
-        Product product = productRepository.findByIdAndActiveTrueAndSellerEnabledTrueAndSellerSellerApprovedTrue(productId)
+        Inventory inventory = inventoryRepository.lockByProductId(productId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Product is unavailable."));
-        if (!product.getCategory().isActive()) {
+        Product product = inventory.getProduct();
+        if (!product.isActive() || !product.getCategory().isActive() || !product.getSeller().isEnabled()
+                || !product.getSeller().isSellerApproved()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Product is unavailable.");
         }
-        Inventory inventory = inventoryRepository.lockByProductId(productId)
-                .orElseThrow(() -> new IllegalStateException("Product inventory is missing."));
         if (inventory.getQuantityOnHand() - inventory.getQuantityReserved() < quantity) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Not enough stock is available for this quantity.");
         }
@@ -124,6 +123,12 @@ public class OrderService {
     }
 
     @Transactional(readOnly = true)
+    public OrderResponse customerOrder(AuthenticatedUser principal, Long id) {
+        return toResponse(orderRepository.findByIdAndCustomerId(id, principal.id())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found.")));
+    }
+
+    @Transactional(readOnly = true)
     public Page<OrderResponse> sellerOrders(AuthenticatedUser principal, int page, int size) {
         return orderRepository.findBySellerIdOrderByCreatedAtDesc(principal.id(), pageRequest(page, size)).map(this::toResponse);
     }
@@ -133,10 +138,22 @@ public class OrderService {
         requireApprovedSeller(principal.id());
         CustomerOrder order = orderRepository.lockByIdAndSellerId(orderId, principal.id())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found."));
+        return advance(order, nextStatus);
+    }
+
+    @Transactional
+    public OrderResponse updateAdminStatus(Long orderId, OrderStatus nextStatus) {
+        CustomerOrder order = orderRepository.lockOrder(orderId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found."));
+        return nextStatus == OrderStatus.CANCELLED ? cancel(order) : advance(order, nextStatus);
+    }
+
+    private OrderResponse advance(CustomerOrder order, OrderStatus nextStatus) {
         if (nextStatus == OrderStatus.CONFIRMED && order.getPaymentStatus() != PaymentStatus.PAID) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Order must be paid before seller confirmation.");
         }
         transition(order, nextStatus);
+        events.order(order, "Order " + nextStatus.name().toLowerCase(java.util.Locale.ROOT));
         return toResponse(orderRepository.save(order));
     }
 
@@ -145,6 +162,9 @@ public class OrderService {
                                              DummyPaymentOutcome outcome, PaymentMethod method) {
         CustomerOrder order = orderRepository.lockByIdAndCustomerId(orderId, principal.id())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found."));
+        if (order.getPaymentStatus() == PaymentStatus.PAID || order.getPaymentStatus() == PaymentStatus.FAILED) {
+            return toResponse(order);
+        }
         if (order.getStatus() != OrderStatus.PENDING || order.getPaymentStatus() != PaymentStatus.UNPAID) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This order cannot be paid in its current state.");
         }
@@ -153,8 +173,10 @@ public class OrderService {
         order.setPaymentMethod(method);
         if (outcome == DummyPaymentOutcome.SUCCESS) {
             order.setPaymentStatus(PaymentStatus.PAID);
+            events.order(order, "Payment received");
         } else {
             order.setPaymentStatus(PaymentStatus.FAILED);
+            events.order(order, "Payment failed");
             releaseReservedStock(order);
             order.setStatus(OrderStatus.CANCELLED);
         }
@@ -165,6 +187,10 @@ public class OrderService {
     public OrderResponse cancelCustomerOrder(AuthenticatedUser principal, Long orderId) {
         CustomerOrder order = orderRepository.lockByIdAndCustomerId(orderId, principal.id())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found."));
+        return cancel(order);
+    }
+
+    private OrderResponse cancel(CustomerOrder order) {
         if (order.getStatus() != OrderStatus.PENDING && order.getStatus() != OrderStatus.CONFIRMED) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Only pending or confirmed orders can be cancelled.");
         }
@@ -174,6 +200,7 @@ public class OrderService {
             order.setPaymentReference("DUMMY-REFUND-" + UUID.randomUUID());
         }
         order.setStatus(OrderStatus.CANCELLED);
+        events.order(order, "Order cancelled");
         return toResponse(orderRepository.save(order));
     }
 
@@ -202,6 +229,7 @@ public class OrderService {
             inventory.setQuantityReserved(inventory.getQuantityReserved() + cartItem.getQuantity());
             inventoryRepository.save(inventory);
 
+            events.inventory(inventory, "Reserved for order");
             BigDecimal lineTotal = product.getPrice().multiply(BigDecimal.valueOf(cartItem.getQuantity()));
             total = total.add(lineTotal);
             OrderItem item = new OrderItem();
@@ -209,6 +237,7 @@ public class OrderService {
             item.setProduct(product);
             item.setSku(product.getSku());
             item.setProductName(product.getName());
+            item.setListPrice(product.getListPrice());
             item.setUnitPrice(product.getPrice());
             item.setQuantity(cartItem.getQuantity());
             item.setLineTotal(lineTotal);
@@ -216,6 +245,7 @@ public class OrderService {
         }
         order.setTotalAmount(total);
         order.setItems(orderItems);
+        events.order(order, "Order placed");
         return order;
     }
 
@@ -243,12 +273,42 @@ public class OrderService {
     private void consumeReservedStock(CustomerOrder order) {
         for (OrderItem item : order.getItems().stream()
                 .sorted(Comparator.comparing(orderItem -> orderItem.getProduct().getId())).toList()) {
-            Inventory inventory = inventoryRepository.lockByProductId(item.getProduct().getId())
-                    .orElseThrow(() -> new IllegalStateException("Product inventory is missing."));
-            inventory.setQuantityReserved(inventory.getQuantityReserved() - item.getQuantity());
-            inventory.setQuantityOnHand(inventory.getQuantityOnHand() - item.getQuantity());
-            inventoryRepository.save(inventory);
+            shipLine(item, item.getQuantity());
         }
+    }
+
+    private void shipLine(OrderItem item, int totalShipped) {
+        int delta = totalShipped - item.getShippedQuantity();
+        if (delta == 0) return;
+        if (delta < 0 || totalShipped > item.getQuantity()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Invalid shipped quantity.");
+        }
+        Inventory stock = inventoryRepository.lockByProductId(item.getProduct().getId()).orElseThrow();
+        stock.setQuantityReserved(stock.getQuantityReserved() - delta);
+        stock.setQuantityOnHand(stock.getQuantityOnHand() - delta);
+        item.setShippedQuantity(totalShipped);
+        events.inventory(stock, "Shipped");
+    }
+
+    @Transactional
+    public OrderResponse shipItem(AuthenticatedUser principal, Long id, Long productId, int totalShipped) {
+        requireApprovedSeller(principal.id());
+        var order = orderRepository.lockByIdAndSellerId(id,principal.id())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,"Order not found."));
+        var item = order.getItems().stream().filter(i -> i.getProduct().getId().equals(productId)).findFirst()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,"Item not found."));
+        if ((order.getStatus()==OrderStatus.SHIPPED || order.getStatus()==OrderStatus.DELIVERED)
+                && totalShipped==item.getShippedQuantity()) return toResponse(order);
+        if (order.getStatus() != OrderStatus.PROCESSING) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"Start processing before shipping items.");
+        }
+        if (totalShipped != item.getShippedQuantity()) {
+            shipLine(item,totalShipped);
+            boolean complete = order.getItems().stream().allMatch(i -> i.getShippedQuantity() == i.getQuantity());
+            if (complete) order.setStatus(OrderStatus.SHIPPED);
+            events.order(order, complete ? "Order shipped" : "Partial shipment");
+        }
+        return toResponse(order);
     }
 
     private void releaseReservedStock(CustomerOrder order) {
@@ -257,6 +317,7 @@ public class OrderService {
             Inventory inventory = inventoryRepository.lockByProductId(item.getProduct().getId())
                     .orElseThrow(() -> new IllegalStateException("Product inventory is missing."));
             inventory.setQuantityReserved(inventory.getQuantityReserved() - item.getQuantity());
+            events.inventory(inventory, "Reservation released");
             inventoryRepository.save(inventory);
         }
     }
@@ -276,7 +337,7 @@ public class OrderService {
     private OrderResponse toResponse(CustomerOrder order) {
         List<OrderItemResponse> items = order.getItems().stream()
                 .map(item -> new OrderItemResponse(item.getProduct().getId(), item.getSku(), item.getProductName(),
-                        item.getUnitPrice(), item.getQuantity(), item.getLineTotal())).toList();
+                        item.getUnitPrice(), item.getQuantity(), item.getLineTotal(), item.getListPrice(), item.getShippedQuantity())).toList();
         ShippingAddressResponse shipping = new ShippingAddressResponse(order.getShippingFullName(), order.getShippingPhone(),
                 order.getShippingLine1(), order.getShippingLine2(), order.getShippingCity(), order.getShippingState(),
                 order.getShippingPostalCode(), order.getShippingCountry());

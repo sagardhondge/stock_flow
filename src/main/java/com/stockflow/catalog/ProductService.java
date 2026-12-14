@@ -22,6 +22,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class ProductService {
+    private final com.stockflow.ops.MarketplaceEvents events;
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
     private final InventoryRepository inventoryRepository;
@@ -30,7 +31,8 @@ public class ProductService {
     public ProductService(ProductRepository productRepository,
                           CategoryRepository categoryRepository,
                           InventoryRepository inventoryRepository,
-                          UserRepository userRepository) {
+                          UserRepository userRepository, com.stockflow.ops.MarketplaceEvents events) {
+        this.events = events;
         this.productRepository = productRepository;
         this.categoryRepository = categoryRepository;
         this.inventoryRepository = inventoryRepository;
@@ -38,9 +40,18 @@ public class ProductService {
     }
 
     @Transactional(readOnly = true)
-    public Page<ProductResponse> browse(Long categoryId, String search, int page, int size) {
-        String normalizedSearch = search == null || search.isBlank() ? null : search.trim();
-        return productRepository.searchActiveProducts(categoryId, normalizedSearch, pageRequest(page, size))
+    public Page<ProductResponse> browse(Long categoryId, String search, int page, int size, java.math.BigDecimal min, java.math.BigDecimal max, boolean inStock, String sort) {
+        if ((min != null && min.signum() < 0) || (max != null && max.signum() < 0)
+                || (min != null && max != null && min.compareTo(max)>0)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Enter a valid price range.");
+        }
+        Sort ordering = switch (sort) {
+            case "price,asc" -> Sort.by("price");
+            case "price,desc" -> Sort.by("price").descending();
+            default -> Sort.by("createdAt").descending();
+        };
+        return productRepository.findAll(new CatalogFilter(categoryId,search,min,max,inStock).specification(),
+                PageRequest.of(Math.max(0,page), Math.clamp(size,1,100), ordering.and(Sort.by("id"))))
                 .map(this::toResponse);
     }
 
@@ -48,12 +59,13 @@ public class ProductService {
     public ProductResponse getActiveProduct(Long productId) {
         Product product = productRepository.findByIdAndActiveTrueAndSellerEnabledTrueAndSellerSellerApprovedTrue(productId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found."));
+        if (!product.getCategory().isActive()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found.");
         return toResponse(product);
     }
 
     @Transactional(readOnly = true)
     public Page<ProductResponse> sellerProducts(AuthenticatedUser principal, int page, int size) {
-        return productRepository.findBySellerId(principal.id(), pageRequest(page, size)).map(this::toResponse);
+        return productRepository.findBySellerIdAndArchivedFalse(principal.id(), pageRequest(page, size)).map(this::toResponse);
     }
 
     @Transactional
@@ -69,6 +81,7 @@ public class ProductService {
         inventory.setQuantityOnHand(request.quantityOnHand());
         inventory.setQuantityReserved(0);
         inventoryRepository.save(inventory);
+        events.inventory(inventory, "Listing created");
         product.setInventory(inventory);
         return toResponse(product);
     }
@@ -76,14 +89,11 @@ public class ProductService {
     @Transactional
     public ProductResponse update(AuthenticatedUser principal, Long productId, ProductRequest request) {
         approvedSeller(principal.id());
+        Inventory inventory = inventoryRepository.lockByProductId(productId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found."));
         Product product = findSellerProduct(principal.id(), productId);
-        Inventory inventory = inventoryRepository.findByProductId(productId)
-                .orElseThrow(() -> new IllegalStateException("Product inventory is missing."));
         apply(product, request, false);
-        if (request.quantityOnHand() < inventory.getQuantityReserved()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Quantity cannot be lower than already reserved stock.");
-        }
-        inventory.setQuantityOnHand(request.quantityOnHand());
+        adjust(inventory,request.quantityOnHand(),"Seller adjustment");
         productRepository.save(product);
         inventoryRepository.save(inventory);
         return toResponse(product);
@@ -92,15 +102,29 @@ public class ProductService {
     @Transactional
     public ProductResponse updateInventory(AuthenticatedUser principal, Long productId, int quantityOnHand) {
         approvedSeller(principal.id());
+        Inventory inventory = inventoryRepository.lockByProductId(productId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found."));
         Product product = findSellerProduct(principal.id(), productId);
-        Inventory inventory = inventoryRepository.findByProductId(productId)
-                .orElseThrow(() -> new IllegalStateException("Product inventory is missing."));
-        if (quantityOnHand < inventory.getQuantityReserved()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Quantity cannot be lower than already reserved stock.");
-        }
-        inventory.setQuantityOnHand(quantityOnHand);
-        inventoryRepository.save(inventory);
+        adjust(inventory,quantityOnHand,"Seller adjustment");
         return toResponse(product);
+    }
+
+    @Transactional
+    public void updateAdminInventory(Long productId,int quantityOnHand) {
+        var inventory = inventoryRepository.lockByProductId(productId)
+                .filter(i -> !i.getProduct().isArchived())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,"Product not found."));
+        adjust(inventory,quantityOnHand,"Admin adjustment");
+    }
+
+    private void adjust(Inventory inventory,int quantityOnHand,String reason) {
+        if (quantityOnHand < inventory.getQuantityReserved()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"Quantity cannot be lower than already reserved stock.");
+        }
+        if (quantityOnHand != inventory.getQuantityOnHand()) {
+            inventory.setQuantityOnHand(quantityOnHand);
+            events.inventory(inventory,reason);
+        }
     }
 
     @Transactional
@@ -109,6 +133,29 @@ public class ProductService {
         Product product = findSellerProduct(principal.id(), productId);
         product.setActive(active);
         return toResponse(productRepository.save(product));
+    }
+
+    @Transactional
+    public int recategorize(AuthenticatedUser seller, Long sourceId, Long targetId, Long productId) {
+        approvedSeller(seller.id());
+        if (sourceId.equals(targetId)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Select a different category.");
+        }
+        var target = categoryRepository.lockById(targetId).filter(c -> c.isActive())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,"Choose an active destination category."));
+        int moved = productRepository.recategorize(seller.id(),sourceId,productId,target);
+        if (moved==0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"No matching listings. Refresh and select a listing again.");
+        }
+        return moved;
+    }
+
+    @Transactional
+    public void archive(AuthenticatedUser principal, Long productId) {
+        approvedSeller(principal.id());
+        var product = findSellerProduct(principal.id(), productId);
+        product.setActive(false);
+        product.setArchived(true);
     }
 
     private void apply(Product product, ProductRequest request, boolean creating) {
@@ -125,6 +172,10 @@ public class ProductService {
         product.setName(request.name().trim());
         product.setDescription(request.description() == null || request.description().isBlank()
                 ? null : request.description().trim());
+        if (request.listPrice() != null && request.listPrice().compareTo(request.price()) < 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Original price must be at least the selling price.");
+        }
+        product.setListPrice(request.listPrice());
         product.setPrice(request.price());
         product.setActive(request.active());
     }
@@ -139,7 +190,7 @@ public class ProductService {
     }
 
     private Product findSellerProduct(Long sellerId, Long productId) {
-        return productRepository.findByIdAndSellerId(productId, sellerId)
+        return productRepository.findByIdAndSellerIdAndArchivedFalse(productId, sellerId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found."));
     }
 
@@ -162,6 +213,7 @@ public class ProductService {
         }
         return new ProductResponse(product.getId(), product.getSku(), product.getName(), product.getDescription(), product.getImageUrl(), imageUrls,
                 product.getPrice(), product.isActive(), product.getCategory().getId(), product.getCategory().getName(),
-                product.getSeller().getId(), sellerName, available);
+                product.getSeller().getId(), sellerName, available, product.getListPrice(), inventory == null ? 0 : inventory.getQuantityOnHand(),
+                inventory == null ? 0 : inventory.getQuantityReserved());
     }
 }

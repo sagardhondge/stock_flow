@@ -52,6 +52,11 @@ public class CustomerOrderController {
         return orderService.customerOrders(principal, page, size);
     }
 
+    @GetMapping("/{orderId}")
+    public OrderResponse detail(@AuthenticationPrincipal AuthenticatedUser principal, @PathVariable Long orderId) {
+        return orderService.customerOrder(principal, orderId);
+    }
+
     @DeleteMapping("/{orderId}")
     public OrderResponse cancel(@AuthenticationPrincipal AuthenticatedUser principal, @PathVariable Long orderId) {
         return orderService.cancelCustomerOrder(principal, orderId);

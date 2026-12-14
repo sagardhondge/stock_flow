@@ -44,6 +44,12 @@ public class User extends BaseEntity {
     @Column(name = "seller_approved", nullable = false)
     private boolean sellerApproved = false;
 
+    @Column(nullable=false)
+    private boolean sellerReviewed;
+
+    @Column(nullable=false)
+    private long credentialsVersion;
+
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(
         name = "user_roles",

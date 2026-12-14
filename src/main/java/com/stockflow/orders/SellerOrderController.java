@@ -32,6 +32,14 @@ public class SellerOrderController {
         return orderService.sellerOrders(principal, page, size);
     }
 
+    public record Shipment(@jakarta.validation.constraints.Positive int shippedQuantity) {}
+
+    @PatchMapping("/{orderId}/items/{productId}/shipment")
+    public OrderResponse ship(@AuthenticationPrincipal AuthenticatedUser principal, @PathVariable Long orderId,
+                              @PathVariable Long productId, @Valid @RequestBody Shipment request) {
+        return orderService.shipItem(principal, orderId, productId, request.shippedQuantity());
+    }
+
     @PatchMapping("/{orderId}/status")
     public OrderResponse updateStatus(@AuthenticationPrincipal AuthenticatedUser principal,
                                       @PathVariable Long orderId,

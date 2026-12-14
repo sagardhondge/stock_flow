@@ -16,5 +16,5 @@ public record ProductRequest(
         @Size(max = 10000) String description,
         @NotNull @DecimalMin("0.01") @Digits(integer = 10, fraction = 2) BigDecimal price,
         @NotNull @PositiveOrZero Integer quantityOnHand,
-        boolean active) {
+        boolean active, @DecimalMin("0.01") @Digits(integer = 10, fraction = 2) BigDecimal listPrice) {
 }

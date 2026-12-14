@@ -47,7 +47,7 @@ export function AuthProvider({ children }) {
         setUser(data);
         sessionStorage.setItem('stockflow.user', JSON.stringify(data));
       })
-      .catch(() => { if (active) clearSession(); })
+      .catch(error => { if (active && error.response?.status === 401) clearSession(); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [clearSession]);

@@ -7,7 +7,12 @@ export const api = axios.create({
   timeout: 15000,
 });
 
+function isPublic(url) {
+  return url?.startsWith('/catalog/') || (url?.startsWith('/auth/') && url !== '/auth/me');
+}
+
 api.interceptors.request.use((config) => {
+  if (isPublic(config.url)) return config;
   const token = sessionStorage.getItem('stockflow.accessToken');
   if (token) config.headers.set('Authorization', `Bearer ${token}`);
   return config;
@@ -19,8 +24,7 @@ api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const request = error.config;
-    const isAuthCall = request?.url?.startsWith('/auth/');
-    if (error.response?.status !== 401 || !request || isAuthCall) {
+    if (error.response?.status !== 401 || !request || isPublic(request.url)) {
       return Promise.reject(error);
     }
 
@@ -43,15 +47,18 @@ api.interceptors.response.use(
     request._retried = true;
     refreshPromise ??= axios.post(`${API_ORIGIN}/api/auth/refresh`, { refreshToken })
       .then(({ data }) => {
+        if (sessionStorage.getItem('stockflow.refreshToken') !== refreshToken) throw error;
         sessionStorage.setItem('stockflow.accessToken', data.accessToken);
         sessionStorage.setItem('stockflow.refreshToken', data.refreshToken);
         return data.accessToken;
       })
       .catch((refreshError) => {
-        sessionStorage.removeItem('stockflow.accessToken');
-        sessionStorage.removeItem('stockflow.refreshToken');
-        sessionStorage.removeItem('stockflow.user');
-        window.dispatchEvent(new Event('stockflow:session-expired'));
+        if ([401,403].includes(refreshError.response?.status) && sessionStorage.getItem('stockflow.refreshToken') === refreshToken) {
+          sessionStorage.removeItem('stockflow.accessToken');
+          sessionStorage.removeItem('stockflow.refreshToken');
+          sessionStorage.removeItem('stockflow.user');
+          window.dispatchEvent(new Event('stockflow:session-expired'));
+        }
         throw refreshError;
       })
       .finally(() => { refreshPromise = undefined; });

@@ -24,6 +24,9 @@ public class Category extends BaseEntity {
     @Column(nullable = false, unique = true, length = 100)
     private String name;
 
+    @Column(name = "parent_id")
+    private Long parentId;
+
     @Column(length = 500)
     private String description;
 

@@ -41,7 +41,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenService jwtTokenService;
     private final EmailVerificationService emailVerificationService;
-    private final boolean exposeVerificationToken;
+    private final com.stockflow.auth.AccountMail mail;
     private final long refreshTokenDays;
 
     public AuthService(
@@ -51,7 +51,7 @@ public class AuthService {
             PasswordEncoder passwordEncoder,
             JwtTokenService jwtTokenService,
             EmailVerificationService emailVerificationService,
-            @Value("${app.email-verification.expose-token:false}") boolean exposeVerificationToken,
+            com.stockflow.auth.AccountMail mail,
             @Value("${app.security.jwt.refresh-token-days:30}") long refreshTokenDays) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
@@ -59,7 +59,7 @@ public class AuthService {
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenService = jwtTokenService;
         this.emailVerificationService = emailVerificationService;
-        this.exposeVerificationToken = exposeVerificationToken;
+        this.mail = mail;
         this.refreshTokenDays = refreshTokenDays;
     }
 
@@ -94,20 +94,32 @@ public class AuthService {
         }
         userRepository.save(user);
         String verificationToken = emailVerificationService.issueToken(user);
-        return new RegistrationResponse("Account created. Verify the email before logging in.", email,
-                exposeVerificationToken ? verificationToken : null);
+        return new RegistrationResponse(mail.enabled() ? "Account created. Check your inbox for a verification link." : "Account created. Verify your email before signing in.", email,
+                mail.localTokens() ? verificationToken : null);
     }
 
     @Transactional
     public AuthResponse login(LoginRequest request) {
-        String email = normalizeEmail(request.email());
-        User user = userRepository.findByEmailWithRoles(email)
-                .filter(candidate -> candidate.isEnabled() && passwordEncoder.matches(request.password(), candidate.getPasswordHash()))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password."));
+        User user = authenticate(request);
         if (!user.isEmailVerified()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Verify your email before logging in.");
         }
         return issueTokens(user);
+    }
+
+    private User authenticate(LoginRequest request) {
+        String email = normalizeEmail(request.email());
+        return userRepository.findByEmailWithRoles(email)
+                .filter(candidate -> candidate.isEnabled() && passwordEncoder.matches(request.password(), candidate.getPasswordHash()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password."));
+    }
+
+    @Transactional
+    public RegistrationResponse renewVerification(LoginRequest request) {
+        User user = authenticate(request);
+        if (user.isEmailVerified()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Account already verified.");
+        String token = emailVerificationService.issueToken(user);
+        return new RegistrationResponse("Check your inbox for a verification link.",user.getEmail(),mail.localTokens()?token:null);
     }
 
     @Transactional
@@ -152,7 +164,7 @@ public class AuthService {
 
     private AuthResponse issueTokens(User user) {
         List<String> roles = user.getRoles().stream().map(role -> role.getName().name()).sorted().toList();
-        AuthenticatedUser principal = new AuthenticatedUser(user.getId(), user.getEmail(), roles);
+        AuthenticatedUser principal = new AuthenticatedUser(user.getId(), user.getEmail(), roles,user.getCredentialsVersion());
         String rawRefreshToken = createRefreshToken();
 
         RefreshToken refreshToken = new RefreshToken();

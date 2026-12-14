@@ -23,10 +23,18 @@ public class AdminCategoryController {
         this.categoryService = categoryService;
     }
 
+    @org.springframework.web.bind.annotation.GetMapping
+    public java.util.List<CategoryResponse> list() { return categoryService.allCategories(); }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public CategoryResponse create(@Valid @RequestBody CategoryRequest request) {
         return categoryService.create(request);
+    }
+
+    @org.springframework.web.bind.annotation.DeleteMapping("/{categoryId}")
+    public CategoryService.Removal delete(@PathVariable Long categoryId) {
+        return categoryService.delete(categoryId);
     }
 
     @PutMapping("/{categoryId}")

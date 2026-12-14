@@ -52,6 +52,24 @@ public class SellerProductController {
         return productService.create(principal, request);
     }
 
+    @org.springframework.web.bind.annotation.DeleteMapping("/{productId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void archive(@AuthenticationPrincipal AuthenticatedUser principal,@PathVariable Long productId) {
+        productService.archive(principal,productId);
+    }
+
+    public record CategoryMove(@jakarta.validation.constraints.NotNull Long sourceId,
+                               @jakarta.validation.constraints.NotNull Long targetId, Long productId, boolean allInCategory) {}
+
+    @PatchMapping("/category")
+    public int recategorize(@AuthenticationPrincipal AuthenticatedUser seller, @Valid @RequestBody CategoryMove request) {
+        if (request.allInCategory() == (request.productId()!=null)) {
+            throw new org.springframework.web.server.ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Choose one listing or all your listings in this category.");
+        }
+        return productService.recategorize(seller,request.sourceId(),request.targetId(),request.productId());
+    }
+
     @PutMapping("/{productId}")
     public ProductResponse update(@AuthenticationPrincipal AuthenticatedUser principal,
                                   @PathVariable Long productId,

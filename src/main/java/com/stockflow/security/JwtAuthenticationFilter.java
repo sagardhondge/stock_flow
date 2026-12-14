@@ -48,7 +48,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             return;
         }
 
-        if (!userRepository.existsByIdAndEnabledTrue(user.id())) {
+        if (!userRepository.existsByIdAndEnabledTrueAndEmailVerifiedTrueAndCredentialsVersion(user.id(),user.credentialsVersion())) {
             SecurityContextHolder.clearContext();
             response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Account is unavailable.");
             return;

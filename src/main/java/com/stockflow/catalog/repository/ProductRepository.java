@@ -11,29 +11,28 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.Optional;
 
-public interface ProductRepository extends JpaRepository<Product, Long> {
+public interface ProductRepository extends JpaRepository<Product, Long>, org.springframework.data.jpa.repository.JpaSpecificationExecutor<Product> {
+    @Modifying
+    @Query("""
+            UPDATE Product p SET p.category = :target
+            WHERE p.seller.id = :sellerId AND p.category.id = :sourceId AND p.archived = false
+              AND (:productId IS NULL OR p.id = :productId)
+            """)
+    int recategorize(Long sellerId, Long sourceId, Long productId, com.stockflow.catalog.entity.Category target);
+
     boolean existsBySku(String sku);
 
     @EntityGraph(attributePaths = {"category", "seller", "inventory"})
-    @Query("""
-            SELECT p FROM Product p
-            WHERE p.active = true AND p.category.active = true AND p.seller.enabled = true AND p.seller.sellerApproved = true
-              AND (:categoryId IS NULL OR p.category.id = :categoryId)
-              AND (:search IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :search, '%'))
-                   OR LOWER(p.description) LIKE LOWER(CONCAT('%', :search, '%')))
-            """)
-    Page<Product> searchActiveProducts(@Param("categoryId") Long categoryId,
-                                       @Param("search") String search,
-                                       Pageable pageable);
+    Page<Product> findAll(org.springframework.data.jpa.domain.Specification<Product> filter, Pageable pageable);
 
     @EntityGraph(attributePaths = {"category", "seller", "inventory"})
     Optional<Product> findByIdAndActiveTrueAndSellerEnabledTrueAndSellerSellerApprovedTrue(Long id);
 
     @EntityGraph(attributePaths = {"category", "seller", "inventory"})
-    Page<Product> findBySellerId(Long sellerId, Pageable pageable);
+    Page<Product> findBySellerIdAndArchivedFalse(Long sellerId, Pageable pageable);
 
     @EntityGraph(attributePaths = {"category", "seller", "inventory"})
-    Optional<Product> findByIdAndSellerId(Long id, Long sellerId);
+    Optional<Product> findByIdAndSellerIdAndArchivedFalse(Long id, Long sellerId);
 
     @Modifying
     @Query("UPDATE Product p SET p.active = false WHERE p.seller.id = :sellerId")

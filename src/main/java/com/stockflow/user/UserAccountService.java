@@ -28,11 +28,12 @@ import java.util.Locale;
 
 @Service
 public class UserAccountService {
+    private final org.springframework.jdbc.core.JdbcTemplate db;
     private final UserRepository userRepository;
     private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordEncoder passwordEncoder;
     private final EmailVerificationService emailVerificationService;
-    private final boolean exposeVerificationToken;
+    private final com.stockflow.auth.AccountMail mail;
     private final AddressRepository addressRepository;
     private final CartItemRepository cartItemRepository;
     private final EmailVerificationTokenRepository verificationTokenRepository;
@@ -40,14 +41,15 @@ public class UserAccountService {
 
     public UserAccountService(UserRepository userRepository, RefreshTokenRepository refreshTokenRepository,
                               PasswordEncoder passwordEncoder, EmailVerificationService emailVerificationService,
-                              @Value("${app.email-verification.expose-token:false}") boolean exposeVerificationToken,
+                              com.stockflow.auth.AccountMail mail,
                               AddressRepository addressRepository, CartItemRepository cartItemRepository,
-                              EmailVerificationTokenRepository verificationTokenRepository, ProductRepository productRepository) {
+                              EmailVerificationTokenRepository verificationTokenRepository, ProductRepository productRepository, org.springframework.jdbc.core.JdbcTemplate db) {
+        this.db = db;
         this.userRepository = userRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.passwordEncoder = passwordEncoder;
         this.emailVerificationService = emailVerificationService;
-        this.exposeVerificationToken = exposeVerificationToken;
+        this.mail = mail;
         this.addressRepository = addressRepository;
         this.cartItemRepository = cartItemRepository;
         this.verificationTokenRepository = verificationTokenRepository;
@@ -77,6 +79,7 @@ public class UserAccountService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "An account with this email already exists.");
         }
 
+        invalidateRecovery(user);
         user.setEmail(newEmail);
         user.setEmailVerified(false);
         userRepository.save(user);
@@ -84,7 +87,7 @@ public class UserAccountService {
         List<com.stockflow.user.entity.RefreshToken> activeTokens = refreshTokenRepository.findByUserIdAndRevokedFalse(user.getId());
         activeTokens.forEach(token -> token.setRevoked(true));
         refreshTokenRepository.saveAll(activeTokens);
-        return new EmailUpdateResponse(newEmail, false, exposeVerificationToken ? verificationToken : null);
+        return new EmailUpdateResponse(newEmail, false, mail.localTokens() ? verificationToken : null);
     }
 
     @Transactional
@@ -99,6 +102,7 @@ public class UserAccountService {
         if (passwordEncoder.matches(request.newPassword(), user.getPasswordHash())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "New password must differ from the current password.");
         }
+        invalidateRecovery(user);
         user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
         userRepository.save(user);
         List<com.stockflow.user.entity.RefreshToken> activeTokens = refreshTokenRepository.findByUserIdAndRevokedFalse(user.getId());
@@ -116,6 +120,8 @@ public class UserAccountService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Type DELETE to confirm account deletion.");
         }
 
+        invalidateRecovery(user);
+        db.update("DELETE FROM notifications WHERE user_id=?",user.getId());
         addressRepository.deleteByUserId(user.getId());
         cartItemRepository.deleteAllByUserId(user.getId());
         refreshTokenRepository.deleteByUserId(user.getId());
@@ -132,6 +138,12 @@ public class UserAccountService {
         user.setPasswordHash(passwordEncoder.encode(java.util.UUID.randomUUID().toString()));
         user.getRoles().clear();
         userRepository.save(user);
+    }
+
+    private void invalidateRecovery(User user) {
+        db.update("DELETE FROM account_mail WHERE user_id=?",user.getId());
+        db.update("DELETE FROM password_resets WHERE user_id=?",user.getId());
+        user.setCredentialsVersion(user.getCredentialsVersion()+1);
     }
 
     private User findUser(Long id) {

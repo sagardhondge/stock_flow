@@ -33,7 +33,7 @@ public class ProductImageService {
         if (!seller.isEnabled() || !seller.isSellerApproved()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Seller account is not approved.");
         }
-        var product = productRepository.findByIdAndSellerId(productId, principal.id())
+        var product = productRepository.findByIdAndSellerIdAndArchivedFalse(productId, principal.id())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found."));
         if (images == null || images.isEmpty() || images.size() > 5) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose between 1 and 5 product images.");

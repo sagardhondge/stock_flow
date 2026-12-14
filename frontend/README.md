@@ -11,11 +11,11 @@ The StockFlow web client is built with React, Vite, Bootstrap, and Axios. It con
 
 ## Screens
 
-- Shop: browse and search the active catalog, filter by category, and view product details.
+- Shop: browse and search the active catalog, filter by category, price and stock, sort and paginate results, and view the product gallery.
 - Account: register, verify the development email token, sign in, and keep a session with access and refresh tokens.
 - Customer: manage a cart, save a delivery address, place seller-split orders, track orders, and cancel eligible orders.
-- Seller: create products, upload a JPG/PNG/WebP image (up to 5 MB), adjust inventory and listing status, and update fulfillment status.
-- Admin: approve seller applications and create product categories.
+- Seller: create, edit and remove listings, set sale prices, upload up to five JPG/PNG/WebP images (5 MB each), manage stock, ship whole or partial orders, and review sales and inventory history.
+- Admin: approve sellers, enable accounts, manage categories and subcategories, moderate listings, adjust stock, manage orders and refunds, and review sales.
 
 Seller registration requires approval by an administrator. Creating the first admin remains a backend/database setup step.
 

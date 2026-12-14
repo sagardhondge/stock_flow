@@ -26,6 +26,10 @@ public interface CustomerOrderRepository extends JpaRepository<CustomerOrder, Lo
     Optional<CustomerOrder> findByIdAndSellerId(Long id, Long sellerId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select o from CustomerOrder o where o.id = :id")
+    Optional<CustomerOrder> lockOrder(@Param("id") Long id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     @EntityGraph(attributePaths = {"customer", "seller", "items", "items.product"})
     @Query("SELECT o FROM CustomerOrder o WHERE o.id = :orderId AND o.seller.id = :sellerId")
     Optional<CustomerOrder> lockByIdAndSellerId(@Param("orderId") Long orderId, @Param("sellerId") Long sellerId);

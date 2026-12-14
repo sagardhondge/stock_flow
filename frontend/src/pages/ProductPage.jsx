@@ -25,21 +25,16 @@ function ProductPage() {
   }, [product]);
 
   async function addToBag() {
-    if (!user) { navigate('/login'); return; }
+    if (!user) { navigate('/login',{state:{from:'/products/'+id}}); return; }
     setError('');
     try {
-      const { data: cart } = await api.get('/cart');
-      const existing = cart.items?.find((item) => item.productId === Number(id))?.quantity || 0;
-      const nextQuantity = existing + quantity;
-      if (nextQuantity > available) throw new Error(`Only ${available} units are currently available.`);
-      await api.put(`/cart/items/${id}`, { quantity: nextQuantity });
+      await api.post('/cart/items/'+id, { quantity });
       window.dispatchEvent(new Event('stockflow:cart-updated'));
       setDone(true);
     } catch (e) { setError(getErrorMessage(e)); }
   }
 
   function orderNow() {
-    if (!user) { navigate('/login'); return; }
     navigate('/checkout', { state: { buyNow: { productId: Number(id), quantity } } });
   }
 
@@ -62,7 +57,7 @@ function ProductPage() {
       <Link to="/" className="back-link">← Back to collection</Link>
       <span className="eyebrow muted mt-5 d-block">{product.categoryName}</span>
       <h1>{product.name}</h1>
-      <div className="detail-price">{money(product.price)}</div>
+      <div className="detail-price">{product.listPrice > product.price && <del>{money(product.listPrice)} </del>}{money(product.price)}</div>
       <p>{product.description || 'A considered essential, made for everyday use.'}</p>
       <div className="stock-line"><span className="stock-dot" /> {available > 0 ? `${available} available` : 'Currently unavailable'}</div>
       {available > 0 && <div className="product-purchase-row">

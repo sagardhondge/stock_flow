@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { api, getErrorMessage } from '../api/client.js';
 import { Field, Modal, money, Notice } from '../components/Common.jsx';
@@ -8,6 +8,8 @@ const blankAddress = { fullName: '', phone: '', line1: '', line2: '', city: '', 
 function CheckoutPage() {
   const location = useLocation();
   const navigate = useNavigate();
+  const resumeIds = useMemo(()=>new URLSearchParams(location.search).getAll('order'),[location.search]);
+  const resuming = resumeIds.length > 0;
   const buyNow = location.state?.buyNow;
   const [cart, setCart] = useState(null);
   const [product, setProduct] = useState(null);
@@ -23,6 +25,17 @@ function CheckoutPage() {
   const [newAddress, setNewAddress] = useState(blankAddress);
 
   useEffect(() => {
+    if (resuming) {
+      let active = true;
+      setOrdersToPay(null);
+      Promise.all(resumeIds.map(id=>api.get('/orders/'+encodeURIComponent(id)))).then(responses=>{
+        if (!active) return;
+        const unpaid=responses.map(r=>r.data).filter(o=>o.status==='PENDING' && o.paymentStatus==='UNPAID');
+        if (unpaid.length) setOrdersToPay(unpaid);
+        else navigate('/orders',{replace:true});
+      }).catch(error => active && setNotice(getErrorMessage(error)));
+      return () => {active=false;};
+    }
     api.get('/users/me/addresses').then(({ data }) => {
       setAddresses(data);
       const preferred = data.find((address) => address.defaultAddress) || data[0];
@@ -33,7 +46,7 @@ function CheckoutPage() {
     } else {
       api.get('/cart').then(({ data }) => setCart(data)).catch((error) => setNotice(getErrorMessage(error)));
     }
-  }, []);
+  }, [resumeIds, resuming, buyNow, navigate]);
 
   async function saveAddress(event) {
     event.preventDefault();
@@ -52,14 +65,18 @@ function CheckoutPage() {
     setBusy(true);
     setNotice('');
     try {
+      let created;
       if (buyNow) {
         const { data } = await api.post('/orders/buy-now', { productId: buyNow.productId, quantity: buyNow.quantity, addressId: Number(addressId) });
-        setOrdersToPay([data]);
+        created=[data];
       } else {
         const { data } = await api.post('/orders', { addressId: Number(addressId) });
-        setOrdersToPay(Array.isArray(data) ? data : [data]);
+        created=Array.isArray(data) ? data : [data];
         window.dispatchEvent(new Event('stockflow:cart-updated'));
       }
+      const search=new URLSearchParams();
+      created.forEach(order=>search.append('order',String(order.id)));
+      navigate('/checkout?'+search,{replace:true});
     } catch (error) { setNotice(getErrorMessage(error)); }
     finally { setBusy(false); }
   }
@@ -74,23 +91,29 @@ function CheckoutPage() {
       : (upiId.trim().toLowerCase().startsWith('declined@') ? 'FAILURE' : 'SUCCESS');
     try {
       await new Promise((resolve) => setTimeout(resolve, 800));
-      await Promise.all(ordersToPay.map((order) => api.post(`/payments/orders/${order.id}/dummy`, { outcome, method })));
-      if (outcome === 'FAILURE') navigate('/orders', { state: { paymentFailed: true } });
-      else navigate('/orders', { state: { checkoutComplete: true } });
+      const results = await Promise.allSettled(ordersToPay.map(order =>
+        api.post(`/payments/orders/${order.id}/dummy`, { outcome, method })));
+      const allPaid = results.length>0 && results.every(r => r.status === 'fulfilled' && r.value.data.paymentStatus === 'PAID');
+      const allFailed = results.every(r => r.status === 'fulfilled' && r.value.data.paymentStatus === 'FAILED');
+      navigate('/orders', { replace: true, state: { checkoutComplete: allPaid, paymentFailed: allFailed,
+        reviewPayments: !allPaid && !allFailed } });
     } catch (error) { setNotice(getErrorMessage(error)); }
     finally { setBusy(false); }
   }
 
-  const itemCount = buyNow ? buyNow.quantity : (cart?.items || []).reduce((count, item) => count + item.quantity, 0);
+  const itemCount = ordersToPay ? ordersToPay.flatMap(o => o.items).reduce((n,i) => n+i.quantity,0) : buyNow ? buyNow.quantity : (cart?.items || []).reduce((count, item) => count + item.quantity, 0);
   const total = ordersToPay
     ? ordersToPay.reduce((sum, order) => sum + Number(order.totalAmount), 0)
     : buyNow ? Number(product?.price || 0) * buyNow.quantity : Number(cart?.total || 0);
-  const ready = buyNow ? Boolean(product) : Boolean(cart);
+  const rows = ordersToPay ? ordersToPay.flatMap(o=>o.items) : buyNow && product ?
+    [{quantity:buyNow.quantity,unitPrice:product.price,listPrice:product.listPrice}] : cart?.items || [];
+  const savings = rows.reduce((sum,i)=>sum + Math.max(0,(i.listPrice??i.unitPrice)-i.unitPrice)*i.quantity,0);
+  const ready = resuming ? Boolean(ordersToPay) : buyNow ? Boolean(product) : Boolean(cart);
 
   return <section className="container page-wrap checkout-page">
-    <div className="page-heading"><div><span className="eyebrow muted">{ordersToPay ? 'PAYMENT' : 'DELIVERY'}</span><h1>{ordersToPay ? 'Payment details' : 'Checkout'}<span className="brand-dot">.</span></h1></div><Link to={ordersToPay ? '/orders' : '/cart'} className="back-link">← {ordersToPay ? 'View orders' : 'Back to bag'}</Link></div>
+    <div className="page-heading"><div><span className="eyebrow muted">{ordersToPay ? 'PAYMENT' : 'DELIVERY'}</span><h1>{ordersToPay ? 'Payment details' : 'Checkout'}<span className="brand-dot">.</span></h1></div><Link to={ordersToPay || resuming ? '/orders' : '/cart'} className="back-link">← {ordersToPay || resuming ? 'View orders' : 'Back to bag'}</Link></div>
     <Notice message={notice} onClose={() => setNotice('')} />
-    {!ready ? <div className="loading-row">Preparing checkout…</div> : <div className="checkout-layout">
+    {!ready ? <div className="loading-row">{notice ? 'Checkout could not be loaded.' : 'Preparing checkout…'}</div> : <div className="checkout-layout">
       <main className="checkout-main">
         {!ordersToPay ? <form className="checkout-panel" onSubmit={createOrder}>
           <div className="checkout-step-heading"><span className="checkout-step-number">1</span><div><h2>Delivery address</h2><p>Where should we send your order?</p></div></div>
@@ -114,8 +137,8 @@ function CheckoutPage() {
         </form>}
       </main>
       <aside className="checkout-card checkout-summary"><span className="eyebrow muted">ORDER SUMMARY</span><h2>Almost yours.</h2>
-        {buyNow && product ? <div className="checkout-product-line"><span>{product.name} × {buyNow.quantity}</span><b>{money(Number(product.price) * buyNow.quantity)}</b></div> : (cart?.items || []).map((item) => <div className="checkout-product-line" key={item.productId}><span>{item.productName} × {item.quantity}</span><b>{money(item.lineTotal)}</b></div>)}
-        <div className="summary-row mt-3"><span>Items</span><span>{itemCount}</span></div><div className="summary-row"><span>Shipping</span><span className="free-label">Complimentary</span></div><hr /><div className="summary-row total-row"><b>Total</b><b>{money(total)}</b></div>
+        {ordersToPay ? ordersToPay.flatMap(o => o.items.map(i => <div className="checkout-product-line" key={o.id+"-"+i.productId}><span>{i.productName} × {i.quantity}</span><b>{money(i.lineTotal)}</b></div>)) : buyNow && product ? <div className="checkout-product-line"><span>{product.name} × {buyNow.quantity}</span><b>{money(Number(product.price) * buyNow.quantity)}</b></div> : (cart?.items || []).map((item) => <div className="checkout-product-line" key={item.productId}><span>{item.productName} × {item.quantity}</span><b>{money(item.lineTotal)}</b></div>)}
+        {savings>0 && <><div className="summary-row"><span>Original total</span>{money(total+savings)}</div><div className="summary-row"><span>You save</span>{money(savings)}</div></>}<div className="summary-row mt-3"><span>Items</span><span>{itemCount}</span></div><div className="summary-row"><span>Shipping</span><span className="free-label">Complimentary</span></div><hr /><div className="summary-row total-row"><b>Total</b><b>{money(total)}</b></div>
         <div className="checkout-trust"><span>✓ Payment details are not stored</span><span>✓ Order tracking</span></div>
       </aside>
     </div>}

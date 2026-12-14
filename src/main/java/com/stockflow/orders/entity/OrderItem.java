@@ -22,6 +22,9 @@ import java.math.BigDecimal;
 @NoArgsConstructor
 @Table(name = "order_items")
 public class OrderItem {
+    @Column(name = "list_price", precision = 12, scale = 2)
+    private BigDecimal listPrice;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -45,6 +48,9 @@ public class OrderItem {
 
     @Column(nullable = false)
     private int quantity;
+
+    @Column(name = "shipped_quantity", nullable = false)
+    private int shippedQuantity;
 
     @Column(name = "line_total", nullable = false, precision = 12, scale = 2)
     private BigDecimal lineTotal;

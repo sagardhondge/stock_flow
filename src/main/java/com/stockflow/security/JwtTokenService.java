@@ -53,6 +53,7 @@ public class JwtTokenService {
                 "sub", user.email(),
                 "uid", user.id(),
                 "roles", user.roles(),
+                "version", user.credentialsVersion(),
                 "iat", issuedAt,
                 "exp", expiresAt);
         try {
@@ -99,7 +100,7 @@ public class JwtTokenService {
                 roles.add(role.asText());
             }
 
-            return new AuthenticatedUser(claims.path("uid").asLong(), claims.path("sub").asText(), List.copyOf(roles));
+            return new AuthenticatedUser(claims.path("uid").asLong(), claims.path("sub").asText(), List.copyOf(roles),claims.path("version").asLong(0));
         } catch (IllegalArgumentException exception) {
             throw exception;
         } catch (Exception exception) {

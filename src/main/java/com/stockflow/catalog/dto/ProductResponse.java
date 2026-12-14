@@ -16,5 +16,5 @@ public record ProductResponse(
         String categoryName,
         Long sellerId,
         String sellerName,
-        int availableQuantity) {
+        int availableQuantity, BigDecimal listPrice, int quantityOnHand, int quantityReserved) {
 }

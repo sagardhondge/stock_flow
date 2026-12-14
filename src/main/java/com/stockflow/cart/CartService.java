@@ -5,7 +5,6 @@ import com.stockflow.cart.dto.CartResponse;
 import com.stockflow.cart.entity.CartItem;
 import com.stockflow.cart.repository.CartItemRepository;
 import com.stockflow.catalog.repository.InventoryRepository;
-import com.stockflow.catalog.repository.ProductRepository;
 import com.stockflow.security.AuthenticatedUser;
 import com.stockflow.user.repository.UserRepository;
 import org.springframework.http.HttpStatus;
@@ -19,14 +18,12 @@ import java.util.List;
 @Service
 public class CartService {
     private final CartItemRepository cartItemRepository;
-    private final ProductRepository productRepository;
     private final InventoryRepository inventoryRepository;
     private final UserRepository userRepository;
 
-    public CartService(CartItemRepository cartItemRepository, ProductRepository productRepository,
+    public CartService(CartItemRepository cartItemRepository,
                        InventoryRepository inventoryRepository, UserRepository userRepository) {
         this.cartItemRepository = cartItemRepository;
-        this.productRepository = productRepository;
         this.inventoryRepository = inventoryRepository;
         this.userRepository = userRepository;
     }
@@ -41,13 +38,21 @@ public class CartService {
 
     @Transactional
     public CartResponse setQuantity(AuthenticatedUser principal, Long productId, int quantity) {
-        var product = productRepository.findByIdAndActiveTrueAndSellerEnabledTrueAndSellerSellerApprovedTrue(productId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found."));
+        return changeQuantity(principal,productId,quantity,false);
+    }
+
+    @Transactional
+    public CartResponse add(AuthenticatedUser principal, Long productId, int quantity) {
+        return changeQuantity(principal,productId,quantity,true);
+    }
+
+    private CartResponse changeQuantity(AuthenticatedUser principal, Long productId,int quantity,boolean add) {
         var inventory = inventoryRepository.lockByProductId(productId)
-                .orElseThrow(() -> new IllegalStateException("Product inventory is missing."));
-        int available = inventory.getQuantityOnHand() - inventory.getQuantityReserved();
-        if (quantity > available) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Requested quantity is not available.");
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,"Product not found."));
+        var product = inventory.getProduct();
+        if (!product.isActive() || !product.getCategory().isActive() || !product.getSeller().isEnabled()
+                || !product.getSeller().isSellerApproved()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Product not found.");
         }
         CartItem item = cartItemRepository.findByUserIdAndProductId(principal.id(), productId)
                 .orElseGet(() -> {
@@ -57,7 +62,11 @@ public class CartService {
                     newItem.setProduct(product);
                     return newItem;
                 });
-        item.setQuantity(quantity);
+        long desired = (add ? (long)item.getQuantity() : 0) + quantity;
+        if (desired > inventory.getQuantityOnHand()-inventory.getQuantityReserved()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"Requested quantity is not available.");
+        }
+        item.setQuantity((int)desired);
         cartItemRepository.save(item);
         return getCart(principal);
     }
@@ -81,6 +90,6 @@ public class CartService {
         int available = inventory == null ? 0 : inventory.getQuantityOnHand() - inventory.getQuantityReserved();
         BigDecimal lineTotal = product.getPrice().multiply(BigDecimal.valueOf(item.getQuantity()));
         return new CartItemResponse(product.getId(), product.getSku(), product.getName(), product.getPrice(),
-                item.getQuantity(), available, lineTotal);
+                item.getQuantity(), available, lineTotal, product.getListPrice());
     }
 }

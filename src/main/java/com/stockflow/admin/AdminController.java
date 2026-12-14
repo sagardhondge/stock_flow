@@ -36,8 +36,11 @@ public class AdminController {
     }
 
     @PatchMapping("/users/{userId}/status")
-    public UserResponse setAccountEnabled(@PathVariable Long userId,
+    public UserResponse setAccountEnabled(@org.springframework.security.core.annotation.AuthenticationPrincipal com.stockflow.security.AuthenticatedUser admin, @PathVariable Long userId,
                                           @Valid @RequestBody AccountStatusRequest request) {
+        if (!request.enabled() && admin.id().equals(userId)) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,"You cannot disable your current account.");
+        }
         return adminService.setAccountEnabled(userId, request.enabled());
     }
 }

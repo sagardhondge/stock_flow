@@ -35,6 +35,7 @@ function CartPage() {
   }
 
   const items = cart?.items || [];
+  const savings = items.reduce((sum,item)=>sum+Math.max(0,(item.listPrice??item.unitPrice)-item.unitPrice)*item.quantity,0);
   return <section className="container page-wrap">
     <div className="page-heading"><div><span className="eyebrow muted">YOUR SELECTION</span><h1>Your bag<span className="brand-dot">.</span></h1></div><Link to="/" className="back-link">← Keep exploring</Link></div>
     <Notice message={notice} onClose={() => setNotice('')} />
@@ -52,7 +53,8 @@ function CartPage() {
         </article>)}</div>
         <aside className="checkout-card"><span className="eyebrow muted">ORDER SUMMARY</span><h2>A good choice.</h2>
           <div className="summary-row"><span>Items</span><span>{items.reduce((n, item) => n + item.quantity, 0)}</span></div>
-          <div className="summary-row"><span>Subtotal</span><b>{money(cart.total)}</b></div>
+          <div className="summary-row"><span>Subtotal</span><b>{money(Number(cart.total)+savings)}</b></div>
+          {savings>0 && <div className="summary-row"><span>Discount</span><b>−{money(savings)}</b></div>}
           <div className="summary-row"><span>Shipping</span><span className="free-label">Complimentary</span></div><hr />
           <div className="summary-row total-row"><b>Total</b><b>{money(cart.total)}</b></div>
           <button className="btn btn-dark w-100 rounded-pill py-3 mt-3" onClick={() => navigate('/checkout')}>Continue to checkout <span className="float-end">↗</span></button>

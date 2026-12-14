@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { startTransition, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, getErrorMessage } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
@@ -74,27 +74,34 @@ function SettingsPage() {
     catch (err) { setError(getErrorMessage(err)); }
   }
 
+  function returnToLogin(message) {
+    startTransition(() => {
+      clearSession();
+      navigate('/login', { replace: true, state: {message} });
+    });
+  }
+
   async function changeEmail(event) {
     event.preventDefault(); setBusy(true); setError(''); setNotice('');
     try {
       const { data } = await api.patch('/users/me/email', emailForm);
       setPendingEmail(data.email); setVerificationToken(data.verificationToken || ''); setEmailForm({ newEmail: '', currentPassword: '' });
       if (data.verificationToken) setNotice('Verify the new email address below.');
-      else { clearSession(); navigate('/login', { replace: true, state: { message: 'Email updated. Verify it before signing in with the new address.' } }); }
+      else { returnToLogin('Email updated. Verify it before signing in with the new address.'); }
     } catch (err) { setError(getErrorMessage(err)); }
     finally { setBusy(false); }
   }
 
   async function confirmEmail(event) {
     event.preventDefault(); setBusy(true); setError('');
-    try { await verifyEmail(verificationToken); clearSession(); navigate('/login', { replace: true, state: { message: `Email ${pendingEmail} verified. Sign in with your new email.` } }); }
+    try { await verifyEmail(verificationToken); returnToLogin(`Email ${pendingEmail} verified. Sign in with your new email.`); }
     catch (err) { setError(getErrorMessage(err)); }
     finally { setBusy(false); }
   }
 
   async function changePassword(event) {
     event.preventDefault(); setBusy(true); setError(''); setNotice('');
-    try { await api.patch('/users/me/password', passwordForm); clearSession(); navigate('/login', { replace: true, state: { message: 'Password changed. Sign in with your new password.' } }); }
+    try { await api.patch('/users/me/password', passwordForm); returnToLogin('Password changed. Sign in with your new password.'); }
     catch (err) { setError(getErrorMessage(err)); }
     finally { setBusy(false); }
   }
@@ -103,8 +110,7 @@ function SettingsPage() {
     event.preventDefault(); setBusy(true); setError('');
     try {
       await api.delete('/users/me', { data: deleteForm });
-      clearSession();
-      navigate('/login', { replace: true, state: { message: 'Your account has been deleted.' } });
+      returnToLogin('Your account has been deleted.');
     } catch (err) { setError(getErrorMessage(err)); }
     finally { setBusy(false); }
   }

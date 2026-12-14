@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/cart")
+@org.springframework.security.access.prepost.PreAuthorize("hasRole('CUSTOMER')")
 public class CartController {
     private final CartService cartService;
 
@@ -27,6 +28,12 @@ public class CartController {
     @GetMapping
     public CartResponse get(@AuthenticationPrincipal AuthenticatedUser principal) {
         return cartService.getCart(principal);
+    }
+
+    @org.springframework.web.bind.annotation.PostMapping("/items/{productId}")
+    public CartResponse add(@AuthenticationPrincipal AuthenticatedUser principal,@PathVariable Long productId,
+                            @Valid @RequestBody CartItemRequest request) {
+        return cartService.add(principal,productId,request.quantity());
     }
 
     @PutMapping("/items/{productId}")

@@ -33,6 +33,11 @@ public class AuthController {
         return authService.register(request);
     }
 
+    @PostMapping("/renew-verification")
+    public RegistrationResponse renewVerification(@Valid @RequestBody LoginRequest request) {
+        return authService.renewVerification(request);
+    }
+
     @PostMapping("/verify-email")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void verifyEmail(@Valid @RequestBody VerificationTokenRequest request) {

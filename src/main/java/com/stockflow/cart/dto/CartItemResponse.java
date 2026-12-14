@@ -9,5 +9,5 @@ public record CartItemResponse(
         BigDecimal unitPrice,
         int quantity,
         int availableQuantity,
-        BigDecimal lineTotal) {
+        BigDecimal lineTotal, BigDecimal listPrice) {
 }

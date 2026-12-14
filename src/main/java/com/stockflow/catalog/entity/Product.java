@@ -23,11 +23,18 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Entity
+@org.hibernate.annotations.DynamicUpdate
 @Getter
 @Setter
 @NoArgsConstructor
 @Table(name = "products")
 public class Product extends BaseEntity {
+    @Column(name = "list_price", precision = 12, scale = 2)
+    private BigDecimal listPrice;
+
+    @Column(nullable=false)
+    private boolean archived;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

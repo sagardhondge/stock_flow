@@ -14,7 +14,13 @@ export function money(amount)
 
 export function Empty({ title, children }) { return <div className="empty-state"><div className="empty-icon">✳</div><h3>{title}</h3><p>{children}</p></div>; }
 
-export function Field({label,value,onChange,type='text',required=false,placeholder=''}){return <div className="mb-3"><label className="form-label">{label}</label><input className="form-control" type={type} value={value} placeholder={placeholder} required={required} onChange={e=>onChange(e.target.value)}/></div>}
+export function Field({label, value, onChange, type='text', required=false, placeholder='', step, min}) {
+  return <label className="d-block mb-3">
+    <span className="form-label d-block">{label}</span>
+    <input className="form-control" type={type} value={value ?? ''} placeholder={placeholder}
+      required={required} step={step} min={min} onChange={e=>onChange(e.target.value)} />
+  </label>;
+}
 
 export function AuthFrame({eyebrow,title,subtitle,children}){return <section className="auth-wrap"><div className="auth-card"><Link to="/" className="back-link">← Back to shopping</Link><span className="eyebrow muted d-block mt-5">{eyebrow}</span><h1>{title}</h1><p className="auth-subtitle">{subtitle}</p>{children}</div><div className="auth-aside"><div className="auth-aside-blob">✳</div><span>GOOD THINGS, IN GOOD COMPANY</span><h2>Everyday living,<br/><em>a little lighter.</em></h2><p>Find useful, well-made essentials from the StockFlow community.</p></div></section>}
 

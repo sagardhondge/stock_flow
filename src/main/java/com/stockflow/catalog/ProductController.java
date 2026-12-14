@@ -21,8 +21,12 @@ public class ProductController {
     public Page<ProductResponse> browse(@RequestParam(required = false) Long categoryId,
                                         @RequestParam(required = false) String search,
                                         @RequestParam(defaultValue = "0") int page,
-                                        @RequestParam(defaultValue = "20") int size) {
-        return productService.browse(categoryId, search, page, size);
+                                        @RequestParam(defaultValue = "20") int size,
+                                        @RequestParam(required = false) java.math.BigDecimal min,
+                                        @RequestParam(required = false) java.math.BigDecimal max,
+                                        @RequestParam(defaultValue = "false") boolean inStock,
+                                        @RequestParam(defaultValue = "newest") String sort) {
+        return productService.browse(categoryId, search, page, size, min, max, inStock, sort);
     }
 
     @GetMapping("/{productId}")

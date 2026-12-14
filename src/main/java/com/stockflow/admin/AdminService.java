@@ -34,12 +34,14 @@ public class AdminService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Account is not registered as a seller.");
         }
         user.setSellerApproved(approved);
+        user.setSellerReviewed(true);
         return toResponse(userRepository.save(user));
     }
 
     @Transactional
     public UserResponse setAccountEnabled(Long userId, boolean enabled) {
         User user = findUser(userId);
+        if (!enabled && user.isEnabled()) user.setCredentialsVersion(user.getCredentialsVersion()+1);
         user.setEnabled(enabled);
         userRepository.save(user);
         if (!enabled) {

@@ -16,7 +16,6 @@ public interface CartItemRepository extends JpaRepository<CartItem, Long> {
     List<CartItem> findByUserIdOrderByCreatedAtAsc(Long userId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @EntityGraph(attributePaths = {"product", "product.category", "product.seller", "product.inventory"})
     @Query("SELECT c FROM CartItem c WHERE c.user.id = :userId ORDER BY c.createdAt ASC")
     List<CartItem> lockByUserIdOrderByCreatedAtAsc(@Param("userId") Long userId);
 

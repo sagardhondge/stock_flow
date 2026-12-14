@@ -10,6 +10,8 @@ import org.springframework.data.repository.query.Param;
 import java.util.Optional;
 
 public interface EmailVerificationTokenRepository extends JpaRepository<EmailVerificationToken, Long> {
+    boolean existsByUserIdAndConsumedFalseAndExpiresAtAfter(Long userId, java.time.LocalDateTime expiresAt);
+
     void deleteByUserIdAndConsumedFalse(Long userId);
 
     void deleteByUserId(Long userId);

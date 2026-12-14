@@ -59,7 +59,7 @@ export function AuthProvider({ children }) {
   }, [clearSession]);
 
   const login = useCallback(async (credentials) => {
-    const { data } = await api.post('/auth/login', credentials);
+    const { data } = await api.post('/auth/login', {...credentials,email:credentials.email.trim()});
     saveSession(data);
     return data;
   }, [saveSession]);
@@ -70,7 +70,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   const verifyEmail = useCallback((verificationToken) =>
-    api.post('/auth/verify-email', { verificationToken }), []);
+    api.post('/auth/verify-email', { verificationToken:verificationToken.trim() }), []);
 
   const logout = useCallback(async () => {
     const refreshToken = sessionStorage.getItem('stockflow.refreshToken');

@@ -35,11 +35,11 @@ public class AccountMailDelivery {
         if (!enabled) return;
         db.update("""
                 DELETE m FROM account_mail m JOIN users u ON u.id=m.user_id
-                WHERE m.expires_at<=NOW() OR NOT u.enabled OR m.recipient<>u.email
+                WHERE m.expires_at<=NOW(6) OR NOT u.enabled OR m.recipient<>u.email
                    OR (m.purpose='VERIFY' AND u.email_verified)
                 """);
         var messages = db.queryForList("""
-                SELECT * FROM account_mail WHERE attempts<5 AND available_at<=NOW()
+                SELECT * FROM account_mail WHERE attempts<5 AND available_at<=NOW(6)
                 ORDER BY id LIMIT 2 FOR UPDATE SKIP LOCKED
                 """);
         for (var row : messages) {

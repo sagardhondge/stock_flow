@@ -15,3 +15,24 @@
   .seller-row { flex-wrap: wrap; }
   .order-status-tile, .category-list { overflow-wrap: anywhere; }
 }
+.product-card .product-description {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+  margin-bottom: 8px;
+}
+
+.product-details-link {
+  display: inline-block;
+  font-size: 12px;
+  color: var(--green);
+  text-underline-offset: 3px;
+}
+
+.product-details-link:hover,
+.product-details-link:focus-visible {
+  text-decoration: underline;
+}

@@ -261,6 +261,25 @@ class StockflowBackendApplicationTests {
         assertTrue(captured.getValue().getSubject().contains("Reset"));
     }
 
+    @Test void registrationExplainsInvalidFieldsAndVerifiesBeforeLogin() throws Exception {
+        String invalid = """
+            {"firstName":"Test","lastName":"Customer","email":"register-test@example.test","password":"short","accountType":"CUSTOMER"}
+            """;
+        var rejected=http.perform(post("/api/auth/register").contentType("application/json").content(invalid))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.password").isString()).andReturn();
+        assertFalse(rejected.getResponse().getContentAsString().contains("short"));
+        String valid=invalid.replace("short","valid-test-password");
+        var registration=http.perform(post("/api/auth/register").contentType("application/json").content(valid))
+                .andExpect(status().isCreated()).andReturn();
+        var json=application.getBean(tools.jackson.databind.ObjectMapper.class);
+        String token=json.readTree(registration.getResponse().getContentAsString()).get("verificationToken").asText();
+        String login=json.writeValueAsString(java.util.Map.of("email","register-test@example.test","password","valid-test-password"));
+        http.perform(post("/api/auth/login").contentType("application/json").content(login)).andExpect(status().isForbidden());
+        http.perform(post("/api/auth/verify-email").contentType("application/json")
+                .content(json.writeValueAsString(java.util.Map.of("verificationToken",token)))).andExpect(status().isNoContent());
+        http.perform(post("/api/auth/login").contentType("application/json").content(login)).andExpect(status().isOk());
+    }
+
     @Test void recoveryLinkIsSingleUse() throws Exception {
         String oldToken=bearer(buyer,"CUSTOMER");
         recovery.forgot(new PasswordRecovery.Forgot(buyer.email()));

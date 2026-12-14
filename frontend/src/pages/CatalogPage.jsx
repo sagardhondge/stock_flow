@@ -219,6 +219,9 @@ function CatalogPage() {
                 <p className="product-description">
                   {p.description || 'A considered essential, made for everyday use.'}
                 </p>
+                <Link className="product-details-link" to={`/products/${p.id}`} aria-label={`View details for ${p.name}`}>
+                  View details ↗
+                </Link>
               </article>
             ))}
           </div>

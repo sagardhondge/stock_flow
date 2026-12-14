@@ -14,11 +14,11 @@ export function money(amount)
 
 export function Empty({ title, children }) { return <div className="empty-state"><div className="empty-icon">✳</div><h3>{title}</h3><p>{children}</p></div>; }
 
-export function Field({label, value, onChange, type='text', required=false, placeholder='', step, min}) {
+export function Field({label, value, onChange, type='text', required=false, placeholder='', step, min, minLength, maxLength}) {
   return <label className="d-block mb-3">
     <span className="form-label d-block">{label}</span>
     <input className="form-control" type={type} value={value ?? ''} placeholder={placeholder}
-      required={required} step={step} min={min} onChange={e=>onChange(e.target.value)} />
+      required={required} step={step} min={min} minLength={minLength} maxLength={maxLength} onChange={e=>onChange(e.target.value)} />
   </label>;
 }
 

@@ -4,10 +4,10 @@ import { api, getErrorMessage } from '../api/client';
 import { AuthFrame, Field, Notice } from '../components/Common';
 
 export default function RecoveryPage() {
-  const { pathname, hash } = useLocation();
+  const { pathname, hash, search } = useLocation();
   const verify = pathname === '/verify';
   const forgot = pathname === '/forgot-password';
-  const token = new URLSearchParams(hash.slice(1)).get('token');
+  const token = (new URLSearchParams(hash.slice(1)).get('token') || new URLSearchParams(search).get('token'))?.trim();
   const title = verify ? 'Verify your email' : forgot ? 'Forgot password' : 'Reset password';
   const [input, setInput] = useState('');
   const [done, setDone] = useState(false);
@@ -18,7 +18,7 @@ export default function RecoveryPage() {
     setBusy(true);
     setError('');
     try {
-      if (forgot) await api.post('/auth/forgot-password', { email: input });
+      if (forgot) await api.post('/auth/forgot-password', { email: input.trim() });
       else if (verify) await api.post('/auth/verify-email', { verificationToken: token });
       else await api.post('/auth/reset-password', { token, password: input });
       setDone(true);
@@ -50,6 +50,8 @@ export default function RecoveryPage() {
               type={forgot ? 'email' : 'password'}
               value={input}
               onChange={setInput}
+              minLength={forgot ? undefined : 8}
+              maxLength={forgot ? 150 : 72}
               required
             />
           )}

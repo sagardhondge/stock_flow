@@ -360,7 +360,12 @@ function SellerDashboardPage() {
           )}
         </div>
       ) : (
-        <div className="table-card table-responsive">
+        <div
+          className="table-card table-responsive seller-orders-scroll"
+          role="region"
+          aria-label="Seller orders — scroll horizontally to reach status controls"
+          tabIndex={0}
+        >
           <table className="table align-middle">
             <thead>
               <tr>

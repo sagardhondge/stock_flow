@@ -36,3 +36,18 @@
 .product-details-link:focus-visible {
   text-decoration: underline;
 }
+
+/* Keep seller fulfillment controls reachable on narrow screens. */
+.seller-orders-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: auto;
+  scrollbar-color: #718968 #edf1e8;
+}
+.seller-orders-scroll > table { min-width: 850px; }
+.seller-orders-scroll th:last-child,
+.seller-orders-scroll td:last-child { min-width: 180px; }
+.seller-orders-scroll::-webkit-scrollbar { height: 12px; }
+.seller-orders-scroll::-webkit-scrollbar-track { background: #edf1e8; border-radius: 8px; }
+.seller-orders-scroll::-webkit-scrollbar-thumb { background: #718968; border: 2px solid #edf1e8; border-radius: 8px; }
+.seller-orders-scroll:focus-visible { outline: 2px solid #315b38; outline-offset: 3px; }

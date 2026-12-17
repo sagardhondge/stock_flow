@@ -3,18 +3,21 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api, getErrorMessage } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { Field, Modal, Notice } from '../components/Common.jsx';
+import { useTheme } from '../theme/ThemeContext.jsx';
 
 const SETTINGS = [
   ['personal', 'Personal details', 'Name and phone'],
   ['addresses', 'Addresses', 'Delivery locations'],
   ['email', 'Email address', 'Sign-in email'],
   ['security', 'Password & security', 'Protect your account'],
+  ['appearance', 'Appearance', 'Light, dark or system'],
   ['delete', 'Delete account', 'Close your account'],
 ];
 
 const blankAddress = { fullName: '', phone: '', line1: '', line2: '', city: '', state: '', postalCode: '', country: 'India', defaultAddress: false };
 
 function SettingsPage() {
+  const { theme, chooseTheme } = useTheme();
   const { user, updateUser, verifyEmail, clearSession } = useAuth();
   const navigate = useNavigate();
   const [section, setSection] = useState('personal');
@@ -125,6 +128,20 @@ function SettingsPage() {
       <nav className="settings-menu" aria-label="Account settings">{SETTINGS.map(([key, title, detail], index) => <button key={key} type="button" className={`${section === key ? 'active' : ''} ${key === 'delete' ? 'delete-setting-link' : ''}`} onClick={() => { setSection(key); setError(''); setNotice(''); }}><span className="settings-menu-number">{String(index + 1).padStart(2, '0')}</span><span><b>{title}</b><small>{detail}</small></span><span className="settings-menu-arrow">›</span></button>)}</nav>
       <main className={`settings-content ${section === 'delete' ? 'settings-content-danger' : ''}`}>
         <div className="settings-content-heading"><span className="eyebrow muted">{currentSection?.[2]}</span><h2>{currentSection?.[1]}</h2></div>
+        {section === 'appearance' && <div className="settings-form">
+          <p className="settings-help">Choose how StockFlow looks. Your choice is saved on this browser.</p>
+          <fieldset className="theme-options">
+            <legend className="visually-hidden">Color theme</legend>
+            {[
+              ['light', 'Light', 'A light background with dark text.'],
+              ['dark', 'Dark', 'A dark background with light text.'],
+              ['system', 'System default', 'Follow your device’s appearance setting.'],
+            ].map(([value, title, description]) => <label key={value} className={`theme-option ${theme === value ? 'selected' : ''}`}>
+              <input type="radio" name="theme" value={value} checked={theme === value} onChange={() => chooseTheme(value)} />
+              <span><strong>{title}</strong><small>{description}</small></span>
+            </label>)}
+          </fieldset>
+        </div>}
         {section === 'personal' && <form onSubmit={saveProfile} className="settings-form"><p className="settings-help">Update the name and phone number used for your account.</p><Field label="First name" value={profile.firstName} onChange={(value) => setProfile({ ...profile, firstName: value })} required /><Field label="Last name" value={profile.lastName} onChange={(value) => setProfile({ ...profile, lastName: value })} required /><Field label="Phone" value={profile.phone} onChange={(value) => setProfile({ ...profile, phone: value })} /><button className="btn btn-dark rounded-pill px-4" disabled={busy}>{busy ? 'Saving…' : 'Save personal details'}</button></form>}
 
         {section === 'addresses' && <div className="settings-form"><div className="settings-section-top"><p className="settings-help">Save and edit the places where your orders are delivered.</p><button type="button" className="btn btn-dark rounded-pill px-3" onClick={() => openAddress()}>＋ Add address</button></div>{addresses.length ? <div className="saved-addresses">{addresses.map((address) => <article className="saved-address" key={address.id}><div className="saved-address-top"><b>{address.fullName}</b>{address.defaultAddress && <span className="default-address-badge">DEFAULT</span>}</div><p>{address.line1}{address.line2 ? `, ${address.line2}` : ''}<br />{address.city}, {address.state} {address.postalCode}<br />{address.country} · {address.phone}</p><div className="address-actions"><button type="button" className="text-button" onClick={() => openAddress(address)}>Edit</button><button type="button" className="text-button text-danger" onClick={() => removeAddress(address)}>Remove</button>{!address.defaultAddress && <button type="button" className="text-button" onClick={() => { setAddressForm({ ...address, defaultAddress: true }); api.put(`/users/me/addresses/${address.id}`, { ...address, defaultAddress: true }).then(() => { setNotice('Default address updated.'); loadAddresses(); }).catch((err) => setError(getErrorMessage(err))); }}>Set as default</button>}</div></article>)}</div> : <div className="settings-empty">No saved addresses yet. Add one to make checkout faster.</div>}</div>}

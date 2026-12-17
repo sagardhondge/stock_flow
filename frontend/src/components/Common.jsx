@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 
 export function Notice({ message, kind = 'danger', onClose })
  { return message ? <div className={`alert alert-${kind} alert-dismissible fade show`}
-  role="alert">{message}{onClose && <button type="button" className="btn-close" onClick={onClose}
+  role="alert">{message}{onClose && <button type="button" className="btn-close" aria-label="Close" onClick={onClose}
    />}</div> : null; 
    }
 
@@ -24,6 +24,6 @@ export function Field({label, value, onChange, type='text', required=false, plac
 
 export function AuthFrame({eyebrow,title,subtitle,children}){return <section className="auth-wrap"><div className="auth-card"><Link to="/" className="back-link">← Back to shopping</Link><span className="eyebrow muted d-block mt-5">{eyebrow}</span><h1>{title}</h1><p className="auth-subtitle">{subtitle}</p>{children}</div><div className="auth-aside"><div className="auth-aside-blob">✳</div><span>GOOD THINGS, IN GOOD COMPANY</span><h2>Everyday living,<br/><em>a little lighter.</em></h2><p>Find useful, well-made essentials from the StockFlow community.</p></div></section>}
 
-export function Modal({title,children,onClose}){return <div className="modal-backdrop-custom" onMouseDown={onClose}><div className="modal-card" onMouseDown={e=>e.stopPropagation()}><div className="modal-head"><h2>{title}</h2><button className="btn-close" onClick={onClose}/></div>{children}</div></div>}
+export function Modal({title,children,onClose}){return <div className="modal-backdrop-custom" onMouseDown={onClose}><div className="modal-card" role="dialog" aria-modal="true" aria-label={title} onMouseDown={e=>e.stopPropagation()}><div className="modal-head"><h2>{title}</h2><button className="btn-close" aria-label="Close" onClick={onClose}/></div>{children}</div></div>}
 
 export function Stat({label,value,note}){return <div className="stat-card"><span>{label}</span><strong>{value}</strong><small>{note}</small></div>}

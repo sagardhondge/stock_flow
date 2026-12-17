@@ -37,6 +37,12 @@
   text-decoration: underline;
 }
 
+/* Tables keep their controls reachable without widening the page. */
+.table-card.table-responsive { max-width: 100%; overflow-x: auto; }
+@media (max-width: 1050px) {
+  .topbar { height: auto; min-height: 64px; }
+}
+
 /* Keep seller fulfillment controls reachable on narrow screens. */
 .seller-orders-scroll {
   max-width: 100%;
@@ -51,3 +57,17 @@
 .seller-orders-scroll::-webkit-scrollbar-track { background: #edf1e8; border-radius: 8px; }
 .seller-orders-scroll::-webkit-scrollbar-thumb { background: #718968; border: 2px solid #edf1e8; border-radius: 8px; }
 .seller-orders-scroll:focus-visible { outline: 2px solid #315b38; outline-offset: 3px; }
+
+.upi-apps button {
+  min-height: 44px;
+  padding: 9px 15px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: white;
+  color: #426345;
+  font-size: 12px;
+}
+.upi-apps button:hover,
+.upi-apps button.selected { border-color: #315b38; background: #edf4e9; }
+.upi-apps button.selected { font-weight: 700; }
+.upi-apps button:focus-visible { outline: 2px solid #315b38; outline-offset: 3px; }

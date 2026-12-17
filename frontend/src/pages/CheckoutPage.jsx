@@ -19,6 +19,7 @@ function CheckoutPage() {
   const [method, setMethod] = useState('CARD');
   const [card, setCard] = useState({ name: '', number: '', expiry: '', cvv: '' });
   const [upiId, setUpiId] = useState('');
+  const [upiApp, setUpiApp] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [showAddress, setShowAddress] = useState(false);
@@ -131,7 +132,14 @@ function CheckoutPage() {
             <Field label="Name on card" value={card.name} onChange={(value) => setCard({ ...card, name: value })} required />
             <label className="form-label">Card number</label><input className="form-control mb-3" inputMode="numeric" autoComplete="off" maxLength="23" value={card.number} onChange={(event) => setCard({ ...card, number: event.target.value })} placeholder="1234 5678 9012 3456" required pattern="[0-9 ]{12,23}" title="Enter a card number using digits only" />
             <div className="row"><div className="col"><label className="form-label">Expiry date</label><input className="form-control mb-3" autoComplete="off" maxLength="5" placeholder="MM/YY" value={card.expiry} onChange={(event) => setCard({ ...card, expiry: event.target.value })} required pattern="(0[1-9]|1[0-2])/[0-9]{2}" title="Use MM/YY format" /></div><div className="col"><label className="form-label">CVV</label><input className="form-control mb-3" inputMode="numeric" autoComplete="off" type="password" maxLength="4" placeholder="•••" value={card.cvv} onChange={(event) => setCard({ ...card, cvv: event.target.value.replace(/\D/g, '') })} required pattern="[0-9]{3,4}" title="Enter 3 or 4 digits" /></div></div>
-          </div> : <div className="payment-fields"><label className="form-label">UPI ID</label><input className="form-control mb-2" type="text" autoComplete="off" value={upiId} onChange={(event) => setUpiId(event.target.value)} placeholder="name@bank" required pattern="[^\s@]+@[^\s@]+" title="Enter a valid UPI ID" /><small className="form-hint">Enter your UPI ID to continue.</small><div className="upi-apps"><span>GPay</span><span>PhonePe</span><span>Paytm</span><span>BHIM</span></div></div>}
+          </div> : <div className="payment-fields"><label className="form-label">UPI ID</label><input className="form-control mb-2" type="text" autoComplete="off" value={upiId} onChange={(event) => setUpiId(event.target.value)} placeholder="name@bank" required pattern="[^\s@]+@[^\s@]+" title="Enter a valid UPI ID" /><small className="form-hint" aria-live="polite">{upiApp ? `Enter the UPI ID you use in ${upiApp}.` : 'Enter your UPI ID or choose your preferred app below.'}</small>
+            <div className="upi-apps" role="group" aria-label="Preferred UPI app">
+              {['GPay', 'PhonePe', 'Paytm', 'BHIM'].map(app => (
+                <button key={app} type="button" aria-pressed={upiApp === app}
+                  className={upiApp === app ? 'selected' : ''} disabled={busy}
+                  onClick={() => setUpiApp(app)}>{app}</button>
+              ))}
+            </div></div>}
           <div className="secure-checkout-note"><span>▣</span><small>Secure checkout · This local test environment won’t charge money. Please use fictional payment details.</small></div>
           <button className="btn btn-dark rounded-pill w-100 py-3 mt-3" disabled={busy}>{busy ? 'Processing payment…' : `Pay ${money(total)}`} <span className="float-end">🔒</span></button>
         </form>}

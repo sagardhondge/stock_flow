@@ -16,7 +16,7 @@ function applyTheme(preference) {
     (preference === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.bsTheme = dark ? 'dark' : 'light';
   document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#151d19' : '#fffefa');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#090909' : '#fffefa');
 }
 
 // Apply the saved appearance before React renders the first page.

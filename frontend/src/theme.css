@@ -7,40 +7,42 @@
 .theme-option:focus-within { outline: 2px solid var(--green); outline-offset: 2px; }
 
 html[data-bs-theme="dark"] {
-  --ink: #e5ece7;
-  --muted: #adb9b0;
+  --ink: #f1f1f1;
+  --muted: #b8b8b8;
   --green: #a0d4a9;
-  --paper: #151d19;
-  --line: #3b4b41;
+  --paper: #090909;
+  --surface: #141414;
+  --surface-raised: #1c1c1c;
+  --line: #303030;
   --lime: #304b37;
-  --bs-body-bg: #151d19;
-  --bs-body-color: #e5ece7;
-  --bs-border-color: #3b4b41;
-  --bs-secondary-color: #adb9b0;
+  --bs-body-bg: #090909;
+  --bs-body-color: #f1f1f1;
+  --bs-border-color: #303030;
+  --bs-secondary-color: #b8b8b8;
   background: var(--paper);
   color: var(--ink);
 }
-[data-bs-theme="dark"] .topbar { background: rgba(21,29,25,.97); border-color: var(--line); }
+[data-bs-theme="dark"] .topbar { background: rgba(9,9,9,.97); border-color: var(--line); }
 [data-bs-theme="dark"] :is(.table-card,.panel-card,.modal-card,.order-card,.settings-account,.settings-menu,.settings-content,.saved-address,.checkout-panel,.profile-card,.profile-summary,.nav-search,.search-box,.quantity-stepper,.payment-method,.gallery-thumbnails button,.upi-apps button,.operations-actions button) {
-  background: #1e2923; color: var(--ink); border-color: var(--line);
+  background: #141414; color: var(--ink); border-color: var(--line);
 }
 [data-bs-theme="dark"] :is(.hero,.auth-aside,.checkout-card,.stat-card,.verify-box,.secure-checkout-note,.demo-note,.theme-option.selected,.address-option.selected,.payment-method.selected,.settings-menu button.active,.upi-apps button.selected,.upi-apps button:hover,.category-pills button.active,.category-pills button:hover) {
-  background: #263b2d; color: var(--ink); border-color: #597c60;
+  background: #1c1c1c; color: var(--ink); border-color: #597c60;
 }
-[data-bs-theme="dark"] :is(.hero-art,.detail-image,.cart-thumb,.table-thumb,.product-visual,.product-photo-grid img) { background: #27352d; }
+[data-bs-theme="dark"] :is(.hero-art,.detail-image,.cart-thumb,.table-thumb,.product-visual,.product-photo-grid img) { background: #191919; }
 [data-bs-theme="dark"] :is(.hero-copy h1 em,.dashboard-heading h1 em,.auth-aside h2 em,.hero-caption) { color: #afd19a; }
 [data-bs-theme="dark"] .hero-orbit { border-color: #4a624d; }
 [data-bs-theme="dark"] :is(.main-nav a,.orders-link,.muted,.product-description,.product-category,.product-count,.hero-copy p,.hero-proof,.back-link,.form-hint,.form-label,.auth-subtitle,.auth-switch,.settings-help,.settings-intro,.settings-account small,.settings-menu small,.saved-address p,.stock-line,.detail-copy>p,.detail-benefits,.footer,.empty-state p,.loading-row,.cart-item-info p,.checkout-product-line,.checkout-trust,.secure-checkout-note small,.payment-method small,.checkout-step-heading p,.address-option small,.category-pills button,.product-purchase-row,.settings-checkbox,.settings-menu-number) { color: var(--muted); }
 [data-bs-theme="dark"] :is(.settings-menu button,.settings-menu button.active,.main-nav a.active,.main-nav a:hover,.auth-switch a,.password-toggle,.text-button,.nav-search button,.quantity-stepper button,.dashboard-tabs button.active) { color: var(--green); }
 [data-bs-theme="dark"] :is(.cart-link span,.avatar,.settings-account-avatar,.profile-avatar,.settings-role,.profile-roles,.admin-tag,.count-badge,.seller-avatar,.checkout-step-number,.payment-icon,.default-address-badge,.empty-icon,.listing-toggle.enabled) { background: #314b38; color: #c0e3bd; }
-[data-bs-theme="dark"] :is(.form-control,.form-select,input,select,textarea) { background-color: #17221b; color: var(--ink); border-color: #526458; }
-[data-bs-theme="dark"] input::placeholder { color: #9ca99f; }
+[data-bs-theme="dark"] :is(.form-control,.form-select,input,select,textarea) { background-color: #0e0e0e; color: var(--ink); border-color: #444444; }
+[data-bs-theme="dark"] input::placeholder { color: #a6a6a6; }
 [data-bs-theme="dark"] :is(.nav-search input,.search-box input) { background: transparent; }
-[data-bs-theme="dark"] .table { --bs-table-bg: #1e2923; --bs-table-color: var(--ink); --bs-table-border-color: var(--line); }
+[data-bs-theme="dark"] .table { --bs-table-bg: #141414; --bs-table-color: var(--ink); --bs-table-border-color: var(--line); }
 [data-bs-theme="dark"] .table :is(th,td) { color: var(--ink); border-color: var(--line); }
 [data-bs-theme="dark"] .btn-dark { --bs-btn-bg: #c0ddba; --bs-btn-border-color: #c0ddba; --bs-btn-color: #17251a; --bs-btn-hover-bg: #d4e9cd; --bs-btn-hover-border-color: #d4e9cd; --bs-btn-hover-color: #17251a; --bs-btn-active-bg: #aacda3; --bs-btn-active-color: #17251a; }
-[data-bs-theme="dark"] .btn-outline-dark { --bs-btn-color: #d0e4cc; --bs-btn-border-color: #8aa486; --bs-btn-hover-bg: #314b38; --bs-btn-hover-color: #e5ece7; --bs-btn-hover-border-color: #a0d4a9; }
-[data-bs-theme="dark"] :is(.order-status-tile,.status-pill) { background: #2b3931; color: #d9e5dc; border-color: var(--line); }
+[data-bs-theme="dark"] .btn-outline-dark { --bs-btn-color: #d0e4cc; --bs-btn-border-color: #8aa486; --bs-btn-hover-bg: #314b38; --bs-btn-hover-color: #f1f1f1; --bs-btn-hover-border-color: #a0d4a9; }
+[data-bs-theme="dark"] :is(.order-status-tile,.status-pill) { background: #202020; color: #d9e5dc; border-color: var(--line); }
 [data-bs-theme="dark"] :is(.order-progress-pending,.payment-progress-unpaid,.status-pending,.status-processing) { background: #403921; color: #eddb94; }
 [data-bs-theme="dark"] :is(.order-progress-delivered,.payment-progress-paid,.status-delivered,.status-success) { background: #24432f; color: #b9e3be; }
 [data-bs-theme="dark"] :is(.order-progress-cancelled,.payment-progress-failed,.status-cancelled,.status-failure,.delete-account-warning) { background: #432c2b; color: #f4c4ba; border-color: #80554b; }
@@ -52,3 +54,22 @@ html[data-bs-theme="dark"] {
 [data-bs-theme="dark"] .seller-orders-scroll { scrollbar-color: #78977e #26382c; }
 [data-bs-theme="dark"] .seller-orders-scroll::-webkit-scrollbar-track { background: #26382c; }
 [data-bs-theme="dark"] .seller-orders-scroll::-webkit-scrollbar-thumb { background: #78977e; border-color: #26382c; }
+
+[data-bs-theme="dark"] :is(.theme-option.selected,.address-option.selected,.payment-method.selected,.settings-menu button.active,.upi-apps button.selected,.category-pills button.active) { background: #17251b; border-color: #6f9e78; }
+[data-bs-theme="dark"] :is(.settings-content-heading,.settings-verification,.checkout-product-line,.detail-benefits) { border-color: var(--line); }
+[data-bs-theme="dark"] .btn-outline-secondary { --bs-btn-color: #b8b8b8; --bs-btn-border-color: #666666; --bs-btn-hover-bg: #303030; --bs-btn-hover-color: #ffffff; }
+
+/* Shared surfaces cover every route, including empty states and image controls. */
+[data-bs-theme="dark"] :is(.hero,.auth-aside,.checkout-card,.stat-card,.verify-box,.secure-checkout-note,.demo-note) { background: var(--surface); border-color: var(--line); }
+[data-bs-theme="dark"] :is(.gallery-arrow,.quick-add,.out-badge,.empty-icon) { background: var(--surface-raised); color: var(--ink); border: 1px solid var(--line); }
+[data-bs-theme="dark"] :is(.gallery-arrow:hover,.quick-add:hover) { background: #263b2d; color: #c0e3bd; }
+[data-bs-theme="dark"] .image-placeholder { background: radial-gradient(circle at 50% 42%,#252525,transparent 65%); }
+[data-bs-theme="dark"] .image-placeholder :is(span,small) { color: var(--muted); }
+[data-bs-theme="dark"] .listing-toggle:not(.enabled) { background: #403921; color: #eddb94; }
+[data-bs-theme="dark"] .modal-backdrop-custom { background: rgba(0,0,0,.75); }
+[data-bs-theme="dark"] .modal-card { box-shadow: 0 20px 70px #0009; }
+[data-bs-theme="dark"] :is(.cart-item,.order-item,.order-top,.dashboard-tabs,.seller-row,.category-row,.summary-line,.checkout-total,.checkout-trust) { border-color: var(--line); }
+[data-bs-theme="dark"] :is(.stat-card>span,.stat-card small,.order-top small,.order-item,.summary-line,.seller-info small,.auth-aside>span,.profile-summary small) { color: var(--muted); }
+[data-bs-theme="dark"] .gallery-thumbnails button.active { border-color: var(--green); }
+[data-bs-theme="dark"] .quantity-stepper button:disabled { color: #777; }
+[data-bs-theme="dark"] .settings-menu .delete-setting-link :is(b,.settings-menu-number) { color: #ffada7; }
